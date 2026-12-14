@@ -17,7 +17,7 @@
   }catch{id=''}
   async function api(body,before){
     const headers={};
-    if(like&&id)headers['X-Reader']=id;
+    if(id)headers['X-Reader']=id;
     if(body)headers['Content-Type']='application/json';
     let response,data;
     try{
@@ -46,6 +46,18 @@
       form.hidden=false;
       status.textContent='';
       update(data);
+      if(!before && data.alerts?.length){
+        const notice=el('aside','');
+        notice.append(el('strong','博主回复了你'));
+        for(const alert of data.alerts)notice.append(el('blockquote',alert.reply));
+        const read=el('button','标为已读');
+        read.type='button';read.className='btn';
+        read.onclick=async()=>{
+          try{await api({action:'seen',through:data.alerts[0].id});notice.remove()}
+          catch(e){status.textContent=e.message}
+        };
+        notice.append(read);box.prepend(notice);
+      }
       for(const item of data.items){
         const row=el('div','');row.className='comment';
         const text=el('p',item.body);text.style.whiteSpace='pre-wrap';

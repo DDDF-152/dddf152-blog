@@ -1,5 +1,6 @@
 import topics from './topics.mjs';
 import {adminPage} from './moderate.mjs';
+import {sync,articles,serveImage,flush,deliver,dashboard,userStatement} from './platform.mjs';
 
 const allowed = new Set(topics);
 const headers = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
@@ -24,19 +25,25 @@ async function limited(db,ip,type,now,secret){
 }
 async function handle(request,env){
   const url=new URL(request.url), path=url.pathname, db=env.DB;
+  if(!path.startsWith('/api/')){
+    if(!['GET','HEAD'].includes(request.method))return fail('不支持的请求。',405);
+    return serveImage(request,env);
+  }
+  const articleRoute=/^\/api\/articles(?:\/(\d+))?$/.exec(path);
+  if(articleRoute&&request.method==='GET')return articles(env,articleRoute[1]?Number(articleRoute[1]):null);
   if(path==='/api/manage/'&&request.method==='GET'){
     return new Response(adminPage,{headers:{...headers,'Content-Type':'text/html;charset=UTF-8',
       'Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
   if(!db||!env.ADMIN_KEY||env.ADMIN_KEY.length<32)return fail('互动服务尚未配置。',503);
-  if(path!=='/api/community'&&path!=='/api/moderate')return fail('没有这个接口。',404);
+  if(!['/api/community','/api/moderate','/api/ops'].includes(path))return fail('没有这个接口。',404);
   const ip=request.headers.get('CF-Connecting-IP')||'local';
   const now=Math.floor(Date.now()/1000);
   const post=request.method==='POST';
   if(!post&&request.method!=='GET')return fail('不支持的请求。',405);
   if(post && (request.headers.get('Origin')!==url.origin ||
       request.headers.get('Content-Type')?.split(';')[0]!=='application/json'))return fail('请求来源不正确。',403);
-  if(path==='/api/moderate'){
+  if(path!=='/api/community'){
     const auth=request.headers.get('Authorization')||'';
     if(await digest(auth)!==await digest('Bearer '+env.ADMIN_KEY)){
       if(await limited(db,ip,'admin',now,env.ADMIN_KEY))return fail('请稍后重试。',429);
@@ -62,6 +69,20 @@ async function handle(request,env){
   }
   const before=Number(url.searchParams.get('before'))||Number.MAX_SAFE_INTEGER;
   if(!Number.isSafeInteger(before)||before<1)return fail('翻页参数有误。');
+  if(path==='/api/ops'){
+    if(!post)return send(await dashboard(env));
+    if(data.action==='sync'){
+      const progress=await sync(env,true);
+      await flush(env);
+      return send(progress);
+    }
+    if(data.action==='read'&&Number.isSafeInteger(data.through)){
+      await db.prepare("UPDATE notices SET seen=? WHERE recipient='owner' AND delivered IS NOT NULL AND seen IS NULL AND id<=?")
+        .bind(now,data.through).run();
+      return send({ok:true});
+    }
+    return fail('未知操作。');
+  }
   if(path==='/api/moderate'){
     if(!post){
       const state=url.searchParams.get('state')||'pending';
@@ -73,6 +94,7 @@ async function handle(request,env){
        typeof data.reply!=='string'||data.reply.length>1500)return fail('审核参数有误。');
     const result=await db.prepare('UPDATE messages SET state=?,reply=? WHERE id=?')
       .bind(data.state,data.reply.trim(),data.id).run();
+    if(result.meta.changes)await dispatch(env);
     return result.meta.changes?send({ok:true}):fail('找不到这条留言。',404);
   }
   const topic=url.searchParams.get('topic');
@@ -80,20 +102,34 @@ async function handle(request,env){
   const article=topic.startsWith('article-');
   const token=request.headers.get('X-Reader')||'';
   const reader=/^[a-f0-9]{64}$/.test(token)?await digest(topic+':'+token):null;
+  const user=reader?await digest('user:'+token):null;
   if(post){
     if(data.action==='message'){
       const nickname=typeof data.nickname==='string'?data.nickname.trim():'';
       const text=typeof data.text==='string'?data.text.trim():'';
       if(!nickname||nickname.length>32||!text||text.length>1500)return fail('请填写有效昵称和内容。');
       if(await limited(db,ip,'message',now,env.ADMIN_KEY))return fail('提交过于频繁，请稍后再试。',429);
-      await db.prepare('INSERT INTO messages(topic,nickname,body,created) VALUES (?,?,?,?)')
-        .bind(topic,nickname,text,now).run();
+      const message=db.prepare('INSERT INTO messages(topic,nickname,body,created) VALUES (?,?,?,?)')
+        .bind(topic,nickname,text,now);
+      if(user){
+        // The message insert and author lookup share a single serialized D1 transaction.
+        await db.batch([userStatement(db,user,nickname,now),message,
+          db.prepare('INSERT INTO message_authors(message_id,user_id) SELECT MAX(id),? FROM messages').bind(user)]);
+      }else await message.run();
+      await dispatch(env);
       return send({ok:true},201);
+    }
+    if(data.action==='seen'&&user&&Number.isSafeInteger(data.through)){
+      await db.prepare('UPDATE notices SET seen=? WHERE recipient=? AND topic=? AND delivered IS NOT NULL AND seen IS NULL AND id<=?')
+        .bind(now,user,topic,data.through).run();
+      return send({ok:true});
     }
     if(!article||!reader||data.action!=='like'||typeof data.liked!=='boolean')return fail('无效的点赞请求。');
     if(await limited(db,ip,'like',now,env.ADMIN_KEY))return fail('操作过于频繁，请稍后再试。',429);
-    await db.prepare(data.liked?'INSERT OR IGNORE INTO reactions(topic,reader) VALUES (?,?)':
-      'DELETE FROM reactions WHERE topic=? AND reader=?').bind(topic,reader).run();
+    await db.batch([userStatement(db,user,'',now),
+      db.prepare(data.liked?'INSERT OR IGNORE INTO reactions(topic,reader) VALUES (?,?)':
+        'DELETE FROM reactions WHERE topic=? AND reader=?').bind(topic,reader)]);
+    await dispatch(env);
   }
   const likes=article?await db.prepare('SELECT COUNT(*) AS count, MAX(reader=?) AS liked FROM reactions WHERE topic=?')
     .bind(reader||'',topic).first():{count:0};
@@ -101,9 +137,20 @@ async function handle(request,env){
   if(post)return send(tally);
   const rows=await db.prepare("SELECT id,nickname,body,created,reply FROM messages WHERE topic=? AND state='visible' AND id<? ORDER BY id DESC LIMIT 21")
     .bind(topic,before).all();
-  return send({...tally,items:rows.results.slice(0,20),more:rows.results.length>20});
+  const alerts=user?await db.prepare("SELECT n.id,m.reply FROM notices n JOIN messages m ON n.message_id=m.id "+
+    "WHERE n.recipient=? AND n.topic=? AND n.delivered IS NOT NULL AND n.seen IS NULL AND m.state='visible' AND m.reply<>'' ORDER BY n.id DESC LIMIT 5")
+    .bind(user,topic).all():{results:[]};
+  return send({...tally,items:rows.results.slice(0,20),more:rows.results.length>20,alerts:alerts.results});
+}
+async function dispatch(env){
+  // A producer outage must not turn an already committed message into a failed submission.
+  try{await flush(env)}catch{console.warn('Notification saved for the next scheduled retry.')}
 }
 export default {
+  queue:deliver,
+  async scheduled(event,env){
+    await Promise.all([sync(env),flush(env)]);
+  },
   async fetch(request,env){
     try{return await handle(request,env)}
     catch{return fail('暂时无法访问互动服务，请稍后再试。',503)}
