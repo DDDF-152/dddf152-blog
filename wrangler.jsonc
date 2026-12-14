@@ -10,10 +10,10 @@
   "d1_databases": [{
     "binding": "DB",
     "database_name": "dddf152-interactions",
-    "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+    "database_id": "9fbc1871-a322-4650-9071-43c36b1b8160"
   }],
   "r2_buckets": [{"binding":"IMAGES","bucket_name":"dddf152-images"}],
-  "kv_namespaces": [{"binding":"CACHE","id":"REPLACE_WITH_KV_NAMESPACE_ID"}],
+  "kv_namespaces": [{"binding":"CACHE","id":"daf0b9f92c8440428bbc303c2598f7af"}],
   "queues": {
     "producers": [{"binding":"NOTIFICATIONS","queue":"dddf152-notifications"}],
     "consumers": [{"queue":"dddf152-notifications","max_batch_size":10,"max_batch_timeout":3,"max_retries":4}]
