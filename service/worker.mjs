@@ -1,0 +1,111 @@
+import topics from './topics.mjs';
+import {adminPage} from './moderate.mjs';
+
+const allowed = new Set(topics);
+const headers = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+  'Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'};
+const send=(data,status=200)=>Response.json(data,{status,headers});
+const fail=(msg,status=400)=>send({error:msg},status);
+const encoder=new TextEncoder();
+async function digest(value){
+  const hash=await crypto.subtle.digest('SHA-256',encoder.encode(value));
+  return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function limited(db,ip,type,now,secret){
+  const [seconds,max]=type==='message'?[300,5]:[60,24];
+  const slot=Math.floor(now/seconds);
+  const key=await digest(JSON.stringify([secret,ip,type,slot]));
+  const result=await db.prepare(
+    'INSERT INTO rate_window(bucket,expires,hits) VALUES (?,?,1) '+
+    'ON CONFLICT(bucket) DO UPDATE SET hits=hits+1 WHERE hits<?'
+  ).bind(key,(slot+1)*seconds,max).run();
+  if(Math.random()<0.04)await db.prepare('DELETE FROM rate_window WHERE expires<?').bind(now).run();
+  return result.meta.changes!==1;
+}
+async function handle(request,env){
+  const url=new URL(request.url), path=url.pathname, db=env.DB;
+  if(path==='/api/manage/'&&request.method==='GET'){
+    return new Response(adminPage,{headers:{...headers,'Content-Type':'text/html;charset=UTF-8',
+      'Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
+  }
+  if(!db||!env.ADMIN_KEY||env.ADMIN_KEY.length<32)return fail('互动服务尚未配置。',503);
+  if(path!=='/api/community'&&path!=='/api/moderate')return fail('没有这个接口。',404);
+  const ip=request.headers.get('CF-Connecting-IP')||'local';
+  const now=Math.floor(Date.now()/1000);
+  const post=request.method==='POST';
+  if(!post&&request.method!=='GET')return fail('不支持的请求。',405);
+  if(post && (request.headers.get('Origin')!==url.origin ||
+      request.headers.get('Content-Type')?.split(';')[0]!=='application/json'))return fail('请求来源不正确。',403);
+  if(path==='/api/moderate'){
+    const auth=request.headers.get('Authorization')||'';
+    if(await digest(auth)!==await digest('Bearer '+env.ADMIN_KEY)){
+      if(await limited(db,ip,'admin',now,env.ADMIN_KEY))return fail('请稍后重试。',429);
+      return fail('管理口令无效。',403);
+    }
+  }
+  let data={};
+  if(post){
+    if(Number(request.headers.get('Content-Length'))>16384)return fail('内容过长。',413);
+    const reader=request.body?.getReader();
+    if(!reader)return fail('缺少内容。');
+    let body='',size=0;
+    const decoder=new TextDecoder();
+    while(true){
+      const {value,done}=await reader.read();
+      if(done)break;
+      size+=value.byteLength;
+      if(size>16384){await reader.cancel();return fail('内容过长。',413)}
+      body+=decoder.decode(value,{stream:true});
+    }
+    try{data=JSON.parse(body+decoder.decode())}catch{return fail('无效内容。')}
+    if(!data||typeof data!=='object')return fail('无效内容。');
+  }
+  const before=Number(url.searchParams.get('before'))||Number.MAX_SAFE_INTEGER;
+  if(!Number.isSafeInteger(before)||before<1)return fail('翻页参数有误。');
+  if(path==='/api/moderate'){
+    if(!post){
+      const state=url.searchParams.get('state')||'pending';
+      if(!['pending','visible','hidden'].includes(state))return fail('未知状态。');
+      const rows=await db.prepare('SELECT * FROM messages WHERE state=? AND id<? ORDER BY id DESC LIMIT 31').bind(state,before).all();
+      return send({items:rows.results.slice(0,30),more:rows.results.length>30});
+    }
+    if(!['visible','hidden'].includes(data.state)||!Number.isSafeInteger(data.id)||
+       typeof data.reply!=='string'||data.reply.length>1500)return fail('审核参数有误。');
+    const result=await db.prepare('UPDATE messages SET state=?,reply=? WHERE id=?')
+      .bind(data.state,data.reply.trim(),data.id).run();
+    return result.meta.changes?send({ok:true}):fail('找不到这条留言。',404);
+  }
+  const topic=url.searchParams.get('topic');
+  if(!allowed.has(topic))return fail('该页面没有开放互动。',404);
+  const article=topic.startsWith('article-');
+  const token=request.headers.get('X-Reader')||'';
+  const reader=/^[a-f0-9]{64}$/.test(token)?await digest(topic+':'+token):null;
+  if(post){
+    if(data.action==='message'){
+      const nickname=typeof data.nickname==='string'?data.nickname.trim():'';
+      const text=typeof data.text==='string'?data.text.trim():'';
+      if(!nickname||nickname.length>32||!text||text.length>1500)return fail('请填写有效昵称和内容。');
+      if(await limited(db,ip,'message',now,env.ADMIN_KEY))return fail('提交过于频繁，请稍后再试。',429);
+      await db.prepare('INSERT INTO messages(topic,nickname,body,created) VALUES (?,?,?,?)')
+        .bind(topic,nickname,text,now).run();
+      return send({ok:true},201);
+    }
+    if(!article||!reader||data.action!=='like'||typeof data.liked!=='boolean')return fail('无效的点赞请求。');
+    if(await limited(db,ip,'like',now,env.ADMIN_KEY))return fail('操作过于频繁，请稍后再试。',429);
+    await db.prepare(data.liked?'INSERT OR IGNORE INTO reactions(topic,reader) VALUES (?,?)':
+      'DELETE FROM reactions WHERE topic=? AND reader=?').bind(topic,reader).run();
+  }
+  const likes=article?await db.prepare('SELECT COUNT(*) AS count, MAX(reader=?) AS liked FROM reactions WHERE topic=?')
+    .bind(reader||'',topic).first():{count:0};
+  const tally={count:likes.count,liked:Boolean(likes.liked)};
+  if(post)return send(tally);
+  const rows=await db.prepare("SELECT id,nickname,body,created,reply FROM messages WHERE topic=? AND state='visible' AND id<? ORDER BY id DESC LIMIT 21")
+    .bind(topic,before).all();
+  return send({...tally,items:rows.results.slice(0,20),more:rows.results.length>20});
+}
+export default {
+  async fetch(request,env){
+    try{return await handle(request,env)}
+    catch{return fail('暂时无法访问互动服务，请稍后再试。',503)}
+  }
+};
