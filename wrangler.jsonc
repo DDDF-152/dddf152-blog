@@ -1,0 +1,14 @@
+{
+  "name": "dddf152-journal",
+  "main": "service/worker.mjs",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": "./public",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "dddf152-interactions",
+    "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+  }]
+}
