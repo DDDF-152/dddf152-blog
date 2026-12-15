@@ -1,7 +1,183 @@
 // Curated LeiBox Motion Engine — Klein-Blue Graphic Realism Blog
-// Effects: fluid-tooltip nav pill, perforated-stamp-cards spring tilt + sheen,
+// Effects: ink-spread × distortion-waves cross-page & SPA view transitions,
+//          fluid-tooltip nav pill, perforated-stamp-cards spring tilt + sheen,
 //          stacked-metadata spring tag spread, sailing-toc curved route tracker,
 //          notes-text-color reader passage highlighter.
+(() => {
+  'use strict';
+  if (window.blogTransition) return;
+
+  const VT_KEY = 'journal.vt';
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+  let activeVT = null;
+  let lastOrigin = null;
+  let handlingSpa = false;
+
+  function resolveOrigin(origin, el) {
+    if (origin && Number.isFinite(origin.x) && Number.isFinite(origin.y) && (origin.x > 0 || origin.y > 0)) {
+      return { x: Math.round(clamp(origin.x, 0, innerWidth)), y: Math.round(clamp(origin.y, 0, innerHeight)) };
+    }
+    if (el && typeof el.getBoundingClientRect === 'function') {
+      const r = el.getBoundingClientRect();
+      if (r.width || r.height) {
+        return {
+          x: Math.round(clamp(r.left + r.width / 2, 0, innerWidth)),
+          y: Math.round(clamp(r.top + r.height / 2, 0, innerHeight)),
+        };
+      }
+    }
+    return { x: Math.round(innerWidth * 0.5), y: Math.round(innerHeight * 0.36) };
+  }
+
+  function recordOrigin(origin, el, persist = true) {
+    const pt = resolveOrigin(origin, el);
+    lastOrigin = pt;
+    const root = document.documentElement;
+    root.style.setProperty('--vt-x', pt.x + 'px');
+    root.style.setProperty('--vt-y', pt.y + 'px');
+    if (persist) {
+      try { sessionStorage.setItem(VT_KEY, JSON.stringify({ x: pt.x, y: pt.y, t: Date.now() })); } catch {}
+    }
+    return pt;
+  }
+
+  function spawnWave(origin) {
+    if (reduced()) return;
+    const pt = resolveOrigin(origin || lastOrigin);
+    document.querySelectorAll('.vt-wave-stage,.vt-top-beam').forEach(n => n.remove());
+
+    const stage = document.createElement('div');
+    stage.className = 'vt-wave-stage';
+    stage.setAttribute('aria-hidden', 'true');
+
+    const r1 = document.createElement('i');
+    r1.className = 'vt-wave-ring';
+    r1.style.setProperty('--wx', pt.x + 'px');
+    r1.style.setProperty('--wy', pt.y + 'px');
+
+    const r2 = document.createElement('i');
+    r2.className = 'vt-wave-ring vt-wave-echo';
+    r2.style.setProperty('--wx', pt.x + 'px');
+    r2.style.setProperty('--wy', pt.y + 'px');
+
+    stage.append(r1, r2);
+
+    const beam = document.createElement('div');
+    beam.className = 'vt-top-beam';
+    beam.setAttribute('aria-hidden', 'true');
+
+    document.body.append(stage, beam);
+    setTimeout(() => { stage.remove(); beam.remove(); }, 700);
+  }
+
+  function revealMain() {
+    if (reduced()) return;
+    const main = document.querySelector('main');
+    if (!main || typeof main.animate !== 'function') return;
+    const targets = [
+      ...main.querySelectorAll(
+        ':scope > .hero, :scope > .dashboard > .home-pair, :scope > .dashboard > .voice-strip, :scope > .dashboard > .home-grid, :scope > .listing, :scope > .subpage > h1, :scope > .subpage > .findrow, :scope > .subpage > .timeline, :scope > .subpage > .tiles > .tile, :scope > article.panel, :scope > section.panel'
+      ),
+    ].slice(0, 6);
+    if (!targets.length) {
+      main.animate(
+        [{ opacity: 0.4, transform: 'translate3d(0,10px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }],
+        { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }
+      );
+      return;
+    }
+    targets.forEach((el, idx) => {
+      el.animate(
+        [
+          { opacity: 0, transform: 'translate3d(0,12px,0)' },
+          { opacity: 1, transform: 'translate3d(0,0,0)' },
+        ],
+        {
+          duration: 320,
+          delay: idx * 34,
+          easing: 'cubic-bezier(.22,1,.36,1)',
+          fill: 'backwards',
+        }
+      );
+    });
+  }
+
+  // Capture click origin on ANY same-origin page link so both MPA and SPA transitions radiate from exact press point
+  document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest('a[href]');
+    if (!a || a.target || a.hasAttribute('download')) return;
+    let u;
+    try { u = new URL(a.href, location.href); } catch { return; }
+    if (u.origin !== location.origin) return;
+    if (u.pathname === location.pathname && u.search === location.search) return;
+    const pt = recordOrigin({ x: e.clientX, y: e.clientY }, a, true);
+    if (!reduced()) spawnWave(pt);
+  }, true);
+
+  // Clean up any leftover classes when returning via browser bfcache
+  addEventListener('pageshow', e => {
+    document.documentElement.classList.remove('vt-fallback-out', 'vt-back', 'page-pending');
+    if (e.persisted) document.querySelectorAll('.vt-wave-stage,.vt-top-beam').forEach(n => n.remove());
+  });
+
+  window.blogTransition = {
+    recordOrigin,
+    spawnWave,
+    reveal: revealMain,
+    async swap(commit, origin, back = false) {
+      const pt = recordOrigin(origin || lastOrigin, null, false);
+      const root = document.documentElement;
+      if (reduced()) {
+        commit();
+        return;
+      }
+      handlingSpa = true;
+      root.classList.toggle('vt-back', Boolean(back));
+      try {
+        if (typeof document.startViewTransition === 'function') {
+          if (activeVT) {
+            try { activeVT.skipTransition(); } catch {}
+          }
+          const vt = activeVT = document.startViewTransition(() => {
+            commit();
+          });
+          try { await vt.updateCallbackDone; } catch {}
+          if (!back) spawnWave(pt);
+          revealMain();
+          vt.finished.finally(() => {
+            if (activeVT === vt) activeVT = null;
+            root.classList.remove('vt-back');
+          });
+        } else {
+          root.classList.add('vt-fallback-out');
+          await new Promise(r => setTimeout(r, 145));
+          commit();
+          root.classList.remove('vt-fallback-out', 'vt-back');
+          if (!back) spawnWave(pt);
+          revealMain();
+        }
+      } finally {
+        handlingSpa = false;
+      }
+    },
+    onMount() {
+      if (handlingSpa || reduced()) return;
+      let stored = null;
+      try {
+        stored = JSON.parse(sessionStorage.getItem(VT_KEY) || 'null');
+        sessionStorage.removeItem(VT_KEY);
+      } catch {}
+      if (stored && Date.now() - stored.t < 4000) {
+        recordOrigin(stored, null, false);
+        spawnWave(stored);
+      }
+      revealMain();
+    },
+  };
+})();
+
 window.blogPage((signal) => {
   'use strict';
 
@@ -740,4 +916,6 @@ window.blogPage((signal) => {
       palette.remove();
     });
   })();
+
+  window.blogTransition?.onMount();
 });

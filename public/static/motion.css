@@ -1,5 +1,6 @@
 /* ==========================================================================
    LeiBox Curated Motion System — Adapted for Klein-Blue Graphic Realism Blog
+   0. Cross-Page & SPA Ink-Wave View Transitions (ink-spread + distortion-waves)
    1. Fluid Nav & Filter Spring Indicator (fluid-tooltip / glass-tab-menu)
    2. Tactile Push Button Physics (tactile-push-button)
    3. Spring Tilt + Optical Glass Sheen on Cards (perforated-stamp-cards)
@@ -7,6 +8,141 @@
    5. Sailing Curve Scroll TOC on Article Pages (sailing-toc)
    6. Reader Passage Highlighter & Quote Bar (notes-text-color)
    ========================================================================== */
+
+/* 0. Cross-Document & Same-Document View Transitions (LeiBox ink-spread × distortion-waves) */
+@view-transition{
+  navigation:auto;
+}
+:root{
+  --vt-x:50vw;
+  --vt-y:38vh;
+}
+header{
+  view-transition-name:site-header;
+}
+main{
+  view-transition-name:page-main;
+  animation:none;
+}
+#player{
+  view-transition-name:site-vinyl;
+}
+::view-transition-group(site-header),
+::view-transition-group(site-vinyl){
+  animation-duration:.24s;
+  animation-timing-function:cubic-bezier(.22,1,.36,1);
+  z-index:20;
+}
+::view-transition-old(root),
+::view-transition-new(root){
+  animation-duration:.3s;
+}
+::view-transition-old(page-main){
+  animation:vt-page-out .3s cubic-bezier(.4,0,.2,1) both;
+  transform-origin:center top;
+  z-index:1;
+}
+::view-transition-new(page-main){
+  animation:vt-ink-reveal .44s cubic-bezier(.22,1,.36,1) both;
+  z-index:2;
+}
+html.vt-back::view-transition-new(page-main){
+  animation:vt-back-reveal .36s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes vt-page-out{
+  from{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+  to{opacity:0;transform:translate3d(0,-8px,0) scale(.988);filter:blur(2px)}
+}
+@keyframes vt-ink-reveal{
+  0%{
+    clip-path:circle(0% at var(--vt-x,50vw) var(--vt-y,38vh));
+    opacity:.86;
+    filter:saturate(1.12);
+  }
+  100%{
+    clip-path:circle(155% at var(--vt-x,50vw) var(--vt-y,38vh));
+    opacity:1;
+    filter:saturate(1);
+  }
+}
+@keyframes vt-back-reveal{
+  from{opacity:0;transform:translate3d(0,10px,0) scale(.992);filter:blur(2px)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+}
+
+/* Chromatic Klein-Blue × Acid-Lime Wave Ring Overlay (distortion-waves inspired) */
+.vt-wave-stage{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:998;
+  overflow:hidden;
+}
+.vt-wave-ring{
+  position:absolute;
+  left:var(--wx,50vw);
+  top:var(--wy,40vh);
+  width:24px;
+  height:24px;
+  margin:-12px 0 0 -12px;
+  border-radius:50%;
+  border:2px solid var(--lime);
+  box-shadow:
+    0 0 0 4px rgba(0,47,167,.34),
+    0 0 26px 8px rgba(0,47,167,.28),
+    inset 0 0 18px rgba(204,255,0,.3);
+  will-change:transform,opacity;
+  animation:vt-wave-expand .56s cubic-bezier(.16,1,.3,1) forwards;
+}
+.vt-wave-ring.vt-wave-echo{
+  border-width:1.5px;
+  border-color:var(--blue);
+  box-shadow:
+    0 0 0 3px rgba(204,255,0,.22),
+    0 0 22px 4px rgba(46,104,255,.26);
+  animation-duration:.64s;
+  animation-delay:.04s;
+}
+@keyframes vt-wave-expand{
+  0%{transform:scale(.6);opacity:.92}
+  55%{opacity:.5}
+  100%{transform:scale(72);opacity:0}
+}
+
+/* Top Optical Navigation Progress Beam */
+.vt-top-beam{
+  position:fixed;
+  top:0;
+  left:0;
+  right:0;
+  height:3px;
+  z-index:999;
+  pointer-events:none;
+  background:linear-gradient(90deg,transparent 0%,var(--blue) 28%,var(--lime) 72%,transparent 100%);
+  transform-origin:left center;
+  animation:vt-beam-sweep .48s cubic-bezier(.22,1,.36,1) forwards;
+}
+@keyframes vt-beam-sweep{
+  0%{transform:translateX(-100%) scaleX(.55);opacity:1}
+  70%{opacity:1}
+  100%{transform:translateX(100%) scaleX(1.1);opacity:0}
+}
+html.page-pending body:before{
+  background:linear-gradient(90deg,var(--blue) 0%,var(--lime) 50%,var(--blue) 100%);
+  background-size:200% 100%;
+  animation:vt-pending-bar .85s linear infinite;
+}
+@keyframes vt-pending-bar{
+  from{background-position:100% 0}
+  to{background-position:-100% 0}
+}
+
+/* Fallback transition when browser lacks View Transitions API */
+html.vt-fallback-out main{
+  opacity:0;
+  transform:translate3d(0,-6px,0) scale(.992);
+  transition:opacity .15s ease,transform .15s ease;
+}
 
 /* 1. Fluid Spring Indicator for Header Nav & Filter Tabs */
 header nav,
@@ -380,4 +516,9 @@ header nav.has-fluid-pill [aria-current]:after{
   .fluid-pill{transition:none!important}
   .sail-toc,
   .nt-palette{transition:none!important}
+  .vt-wave-stage,
+  .vt-top-beam{display:none!important}
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*){animation:none!important}
 }
