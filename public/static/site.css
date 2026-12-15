@@ -1,7 +1,31 @@
-/* Graphic Realism Typography & Self-Hosted Drop-In Hooks */
+/* Graphic Realism Typography: KH Interference (Self-Hosted Hook) + Self-Hosted Latin Industrial .woff2 + IBM Plex Sans SC Bold/Regular */
 @font-face{font-family:"KH Interference";src:local("KH Interference Regular"),local("KHInterference-Regular"),local("KH Interference");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"KH Interference";src:local("KH Interference Bold"),local("KHInterference-Bold"),local("KH Interference Regular"),local("KHInterference-Regular"),local("KH Interference");font-weight:700;font-style:normal;font-display:swap}
 
+@font-face{
+  font-family:"Chakra Petch";
+  src:url("fonts/chakra-petch-latin-600-normal.woff2") format("woff2");
+  font-weight:600;
+  font-style:normal;
+  font-display:swap;
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face{
+  font-family:"Chakra Petch";
+  src:url("fonts/chakra-petch-latin-700-normal.woff2") format("woff2");
+  font-weight:700;
+  font-style:normal;
+  font-display:swap;
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face{
+  font-family:"Barlow Condensed";
+  src:url("fonts/barlow-condensed-latin-700-normal.woff2") format("woff2");
+  font-weight:700;
+  font-style:normal;
+  font-display:swap;
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
 @font-face{
   font-family:"JetBrains Mono";
   src:url("fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2");
@@ -10,8 +34,8 @@
 }
 
 :root{
-  --font-brand:"KH Interference","JetBrains Mono",Consolas,monospace;
-  --brand-tracking:-.045em;
+  --font-brand:"KH Interference","Chakra Petch","JetBrains Mono",Consolas,monospace;
+  --brand-tracking:-.035em;
   --bg:#f2f5fa;
   --paper:#ffffff;
   --ink:#070d1f;
@@ -27,8 +51,8 @@
   --yellow:#ffd600;
   --tint:#e5edfc;
   --grid:rgba(0,47,167,.06);
-  --font-display:"KH Interference","Barlow Condensed","Oswald","DIN Condensed","Arial Narrow",sans-serif;
-  --font-head:"IBM Plex Sans SC","FZLanTingHeiS-B-GB","HYQiHei","HarmonyOS Sans SC","Hiragino Sans GB","PingFang SC","Microsoft YaHei",sans-serif;
+  --font-display:"KH Interference","Chakra Petch","Barlow Condensed","DIN Condensed","Arial Narrow",sans-serif;
+  --font-head:"FZRuiZhengHeiS-EB-GB","方正锐正黑_GBK","FZRuiZhengHei","HYQiHei-70S","HYQiHei","汉仪旗黑","IBM Plex Sans SC","HarmonyOS Sans SC","Hiragino Sans GB","PingFang SC","Microsoft YaHei",sans-serif;
   --font-body:"IBM Plex Sans SC","HarmonyOS Sans SC","Hiragino Sans GB","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   --font-code:"Maple Mono CN","Maple Mono NF CN","Sarasa Mono SC","Sarasa Term SC","JetBrains Mono","Cascadia Code",Consolas,monospace;
   --font-pixel:"DinkieBitmap 9px","丁卯点阵体 9px","DotGothic16",monospace;
@@ -130,7 +154,7 @@ header{
 }
 .brand:hover{animation:gr-glitch .24s steps(2,end) 1}
 
-nav{margin-left:auto;gap:28px;font:600 14.5px/1 var(--font-head)}
+nav{margin-left:auto;gap:28px;font:700 14.5px/1 var(--font-head)}
 nav a{position:relative;padding:6px 0}
 nav [aria-current]{color:var(--blue)}
 nav [aria-current]:after{
@@ -234,7 +258,7 @@ h1,h2,h3{font-family:var(--font-head);font-weight:700;line-height:1.28;margin:0;
 .listhead h2:before{content:"";display:block;width:10px;height:26px;background:linear-gradient(var(--lime) 55%,var(--blue) 55%)}
 .listhead .sec-num{font:700 22px/1 var(--font-display);letter-spacing:.08em;color:var(--blue)}
 
-.filters{gap:8px;font:600 14px/1 var(--font-head)}
+.filters{gap:8px;font:700 14px/1 var(--font-head)}
 .filters a{padding:7px 14px;border:1.5px solid var(--line);background:var(--paper)}
 .filters a:hover{border-color:var(--blue);color:var(--blue)}
 .filters .selected{background:var(--blue);color:#ffffff;border-color:var(--blue);box-shadow:inset 0 -3px var(--lime)}
@@ -263,6 +287,7 @@ h1,h2,h3{font-family:var(--font-head);font-weight:700;line-height:1.28;margin:0;
 }
 .row-idx{
   font:700 38px/1 var(--font-display);
+  font-variant-numeric:tabular-nums;
   letter-spacing:.04em;
   color:var(--blue);
   display:block;
@@ -276,7 +301,7 @@ h1,h2,h3{font-family:var(--font-head);font-weight:700;line-height:1.28;margin:0;
 
 .meta{font-size:14px;color:var(--muted);gap:10px;flex-wrap:wrap}
 .row .meta{border-right:1.5px solid var(--line);padding-right:16px;gap:6px 10px;align-content:center}
-.row time,.row .read-dur{font:600 15px/1.2 var(--font-display);letter-spacing:.08em;color:var(--muted)}
+.row time,.row .read-dur{font:700 15px/1.2 var(--font-display);font-variant-numeric:tabular-nums;letter-spacing:.08em;color:var(--muted)}
 .cat{
   font:700 13px/1.2 var(--font-display);
   letter-spacing:.08em;
@@ -300,7 +325,7 @@ h1,h2,h3{font-family:var(--font-head);font-weight:700;line-height:1.28;margin:0;
 }
 .row:hover .tag-px{border-color:var(--blue);color:var(--ink)}
 
-time,.kicker{font-family:var(--font-display);letter-spacing:.08em}
+time,.kicker,.read-dur{font-family:var(--font-display);font-variant-numeric:tabular-nums;letter-spacing:.08em}
 time,small,.helptext{font-size:14px;color:var(--muted)}
 .arrow{color:var(--blue)}
 
