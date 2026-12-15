@@ -36,11 +36,52 @@ if(lab?.closest('.lab-stage')){
   ];
   const fmt=n=>n.toLocaleString('zh-CN');
   const stage=lab.closest('.lab-stage');
-  let total=0;
+  const full=stage.querySelector('.lab-full');
+  const header=document.querySelector('header');
+  function size(){
+    stage.style.setProperty('--bar-height',(header?.getBoundingClientRect().height||0)+'px');
+  }
+  size();
+  const observer=new ResizeObserver(size);
+  if(header)observer.observe(header);
+  signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
+  function syncFull(){
+    const active=document.fullscreenElement===stage||stage.classList.contains('expanded');
+    full.textContent=active?'退出全屏':'全屏';
+    full.setAttribute('aria-pressed',String(active));
+  }
+  function closeFull(){
+    stage.classList.remove('expanded');
+    if(document.fullscreenElement===stage)document.exitFullscreen().catch(()=>{});
+    syncFull();
+  }
+  full.onclick=async()=>{
+    if(full.getAttribute('aria-pressed')==='true')return closeFull();
+    try{await stage.requestFullscreen()}
+    catch{stage.classList.add('expanded')}
+    syncFull();
+  };
+  document.addEventListener('fullscreenchange',syncFull,{signal});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeFull()},{signal});
+  stage.addEventListener('click',e=>{if(e.target.closest('a')&&!e.defaultPrevented)closeFull()},{signal});
+  let touched=null;
+  stage.addEventListener('pointerdown',e=>{
+    if(touched&&!touched.contains(e.target)){touched.classList.remove('reading');touched=null}
+  },{signal});
 
   items.forEach((node,index)=>{
     const words=Number(node.dataset.words)||0,seed=Number(node.dataset.seed)||index+1;
-    total+=words;
+    // Smoothly approach peak luminance without clipping long essays.
+    const light=words/(words+2400);
+    node.style.setProperty('--light',light);
+    let touch=false;
+    node.onpointerdown=e=>{touch=e.pointerType==='touch'};
+    node.addEventListener('click',e=>{
+      if(touch&&e.detail&&e.target.closest('i')&&touched!==node){
+        e.preventDefault();touched=node;node.classList.add('reading');
+      }
+      touch=false;
+    });
     const motifIndex=node.dataset.motif!==undefined&&motifs[node.dataset.motif]?Number(node.dataset.motif):Math.abs(seed)%motifs.length;
     const [name,mid,deep,glow,accent]=motifs[motifIndex];
     const id='df'+index,rank=Math.min(1,Math.log1p(words/160)/3.8);
@@ -85,13 +126,14 @@ if(lab?.closest('.lab-stage')){
     node.style.setProperty('--drift-x',((index%3-1)*(4+Math.round(rand()*10)))+'px');
 
     const meta=document.createElement('small');
+    meta.className="lab-count";
     meta.innerHTML=`<b class="lab-dot" aria-hidden="true"></b>${name} · ${fmt(words)} 字`;
     node.append(meta);
 
     const defs=`<defs>
       <radialGradient id="${id}nebula">
-        <stop offset="0%" stop-color="${glow}" stop-opacity=".34"/>
-        <stop offset="45%" stop-color="${mid}" stop-opacity=".14"/>
+        <stop offset="0%" stop-color="${glow}" stop-opacity="${0.11+light*0.69}"/>
+        <stop offset="45%" stop-color="${mid}" stop-opacity="${0.04+light*0.32}"/>
         <stop offset="100%" stop-color="${deep}" stop-opacity="0"/>
       </radialGradient>
       <radialGradient id="${id}halo">
@@ -115,7 +157,7 @@ if(lab?.closest('.lab-stage')){
     node.querySelector('i').innerHTML=`<svg viewBox="0 0 220 230" aria-hidden="true">${defs}${star}</svg>`;
   });
 
-  stage.querySelector('.lab-readout span').textContent=items.length+' 篇　/　'+fmt(total)+' 字';
+
 
   // Graphic Realism wireframe isometric cube empty state when month has no posts
   if(!items.length){
