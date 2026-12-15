@@ -3,6 +3,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>灵境 · DDDF152</title>
 <script>try{document.documentElement.dataset.theme=localStorage.theme||'light'}catch{}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=DotGothic16&family=IBM+Plex+Sans+SC:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/static/site.css">
 <script defer src="/static/site.js"></script><link rel="stylesheet" href="/static/explore.css">
 
@@ -15,26 +18,31 @@
 <script defer src="/static/responses.js"></script></head>
 <body>
 <header><div class="wrap bar">
-<a class="brand" href="/"><svg viewBox="0 0 42 42" fill="none" aria-hidden="true"><path d="M21 1v40M1 21h40M5 12l32 18" stroke="currentColor"/><circle cx="21" cy="21" r="15" stroke="currentColor"/><path d="M21 6a15 15 0 0 0 0 30z" fill="currentColor"/></svg>DDDF152</a>
+<a class="brand" href="/">
+<svg viewBox="0 0 42 42" fill="none" aria-hidden="true">
+<circle cx="21" cy="21" r="16" stroke="currentColor" stroke-width="2.2"/>
+<circle cx="21" cy="21" r="5.5" fill="var(--lime)" stroke="currentColor" stroke-width="1.6"/>
+<path d="M21 1v7M21 34v7M1 21h7M34 21h7" stroke="currentColor" stroke-width="2"/>
+</svg>
+<span class="brand-word">DDDF152</span>
+<em class="brand-tag" aria-hidden="true">LOG.06</em>
+</a>
 <nav><a href="/" >首页</a>
 <a href="/archive/" >归档</a>
 
 <details id="explore"><summary>探索</summary><div class="navgrid">
 <a href="/read/chatter/">杂谈</a><a href="/read/moment/">说说</a><a href="/read/daily/">每日选刊</a>
-<a href="/explore/photowall/">照片墙</a><a href="/explore/music/">音乐馆</a><a href="/explore/projects/">项目</a><a href="/explore/friends/">友链</a><a href="/lab/">灵境</a>
+<a href="/explore/photowall/">照片墙</a><a href="/explore/music/">音乐馆</a><a href="/explore/projects/">项目</a><a href="/explore/friends/">友链</a><a href="/lab/">灵境</a><a href="/messages/">留言</a>
 </div></details>
-<a href="/messages/" >留言</a>
 <a href="/about/" >关于</a></nav>
-<div class="tools"><button type="button" id="search" aria-label="搜索文章"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+<div class="tools"><button type="button" id="search" aria-label="搜索文章" title="搜索文章"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
 <button type="button" id="theme" aria-label="切换昼夜主题" title="切换昼夜主题"><svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3 9 9 0 1 0 21 14Z"/></svg></button></div>
 </div></header>
-<dialog id="find"><form action="/archive/"><label>搜索文章<input name="q" type="search" placeholder="标题或正文" value="" required autofocus></label>
+<dialog id="find"><form action="/archive/"><label>搜索文章<input name="q" type="search" placeholder="标题、正文或标签…" value="" required autofocus></label>
 <button class="btn">搜索</button> <button type="button" onclick="this.closest('dialog').close()">取消</button></form></dialog>
 
 <main>
 <section class="wrap subpage"><div class="kicker">CREATIVE WORKSHOP</div><h1>灵境</h1>
-<div class="tile"><strong>创作等级 Lv.1</strong>　0 EXP　创作 0 天　<progress max="100" value="0"></progress>
-<details><summary>查看徽章和经验规则</summary><p>每个创作日加 100，文章加 50，杂谈和选刊加 20，说说加 10。示例不计入等级。</p><div class="badges"><span >初次发布 · 文章 · 0/1</span><span >积累十次 · 文章 · 0/10</span><span >五十次 · 文章 · 0/50</span><span >初次发布 · 说说 · 0/1</span><span >积累十次 · 说说 · 0/10</span><span >五十次 · 说说 · 0/50</span><span >初次发布 · 杂谈 · 0/1</span><span >积累十次 · 杂谈 · 0/10</span><span >五十次 · 杂谈 · 0/50</span><span >初次发布 · 照片 · 0/1</span><span >积累十次 · 照片 · 0/10</span><span >五十次 · 照片 · 0/50</span><span >初次发布 · 友链 · 0/1</span><span >积累十次 · 友链 · 0/10</span><span >五十次 · 友链 · 0/50</span><span >初次发布 · 选刊 · 0/1</span><span >积累十次 · 选刊 · 0/10</span><span >五十次 · 选刊 · 0/50</span></div></details></div>
 <div class="actions taglist"><a href="/lab/2026-12/" aria-current="true">2026-12</a></div>
 <div class="actions"><button class="btn" data-mode="bottles">记忆瓶</button><button data-mode="stars">星图</button></div>
 <div id="memory" class="bottles"><p>本月还没有发布内容。</p></div>
@@ -65,5 +73,18 @@
 <details><summary>计算器</summary><div id="calc"><output>0</output></div></details>
 <div class="actions"><button onclick="window.scrollTo({top:0,behavior:'smooth'})">回到顶部</button><button id="hide-pet">本次收起</button></div></dialog>
 
-<footer class="wrap"><span>© 2026 DDDF152</span><button type="button" onclick="scrollTo({top:0,behavior:'smooth'})">回到顶部</button></footer>
+<footer class="wrap gr-footer">
+<div class="foot-left">
+<svg class="globe-mark" viewBox="0 0 36 36" fill="none" aria-hidden="true"><circle cx="18" cy="18" r="15" stroke="currentColor" stroke-width="1.3"/><ellipse cx="18" cy="18" rx="7.5" ry="15" stroke="currentColor" stroke-width="1.1"/><path d="M3 18h30M5.5 10.5h25M5.5 25.5h25M18 3v30" stroke="currentColor" stroke-width="1"/></svg>
+<span class="px-meta">© 2026 DDDF152 // THOUGHT ARCHIVE</span>
+
+
+</div>
+<div class="foot-right">
+<i class="gr-barcode" aria-hidden="true"></i>
+<span class="foot-code" aria-hidden="true">LOG // 06</span>
+
+<button type="button" class="foot-top" onclick="scrollTo({top:0,behavior:'smooth'})">TOP ↑</button>
+</div>
+</footer>
 </body></html>

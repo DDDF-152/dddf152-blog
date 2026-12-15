@@ -3,6 +3,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>文学与哲思 · DDDF152</title>
 <script>try{document.documentElement.dataset.theme=localStorage.theme||'light'}catch{}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=DotGothic16&family=IBM+Plex+Sans+SC:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/static/site.css">
 <script defer src="/static/site.js"></script><link rel="stylesheet" href="/static/explore.css">
 
@@ -15,55 +18,74 @@
 <script defer src="/static/responses.js"></script></head>
 <body class="journal-home">
 <header><div class="wrap bar">
-<a class="brand" href="/"><svg viewBox="0 0 42 42" fill="none" aria-hidden="true"><path d="M21 1v40M1 21h40M5 12l32 18" stroke="currentColor"/><circle cx="21" cy="21" r="15" stroke="currentColor"/><path d="M21 6a15 15 0 0 0 0 30z" fill="currentColor"/></svg>DDDF152</a>
+<a class="brand" href="/">
+<svg viewBox="0 0 42 42" fill="none" aria-hidden="true">
+<circle cx="21" cy="21" r="16" stroke="currentColor" stroke-width="2.2"/>
+<circle cx="21" cy="21" r="5.5" fill="var(--lime)" stroke="currentColor" stroke-width="1.6"/>
+<path d="M21 1v7M21 34v7M1 21h7M34 21h7" stroke="currentColor" stroke-width="2"/>
+</svg>
+<span class="brand-word">DDDF152</span>
+<em class="brand-tag" aria-hidden="true">LOG.06</em>
+</a>
 <nav><a href="/" aria-current="page">首页</a>
 <a href="/archive/" >归档</a>
 
+<a class="wide-nav" href="/read/chatter/">杂谈</a>
 <a class="wide-nav" href="/explore/projects/">项目</a>
 <a class="wide-nav" href="/explore/photowall/">照片墙</a>
-<a class="wide-nav" href="/explore/music/">音乐</a>
-<a class="wide-nav" href="/read/moment/">说说</a>
-<a class="wide-nav" href="/read/chatter/">杂谈</a>
-<a class="wide-nav" href="/explore/friends/">友链</a>
 
 <details id="explore"><summary>探索</summary><div class="navgrid">
 <a href="/read/chatter/">杂谈</a><a href="/read/moment/">说说</a><a href="/read/daily/">每日选刊</a>
-<a href="/explore/photowall/">照片墙</a><a href="/explore/music/">音乐馆</a><a href="/explore/projects/">项目</a><a href="/explore/friends/">友链</a><a href="/lab/">灵境</a>
+<a href="/explore/photowall/">照片墙</a><a href="/explore/music/">音乐馆</a><a href="/explore/projects/">项目</a><a href="/explore/friends/">友链</a><a href="/lab/">灵境</a><a href="/messages/">留言</a>
 </div></details>
-<a href="/messages/" >留言</a>
 <a href="/about/" >关于</a></nav>
-<div class="tools"><button type="button" id="search" aria-label="搜索文章"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+<div class="tools"><button type="button" id="search" aria-label="搜索文章" title="搜索文章"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
 <button type="button" id="theme" aria-label="切换昼夜主题" title="切换昼夜主题"><svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3 9 9 0 1 0 21 14Z"/></svg></button></div>
 </div></header>
-<dialog id="find"><form action="/archive/"><label>搜索文章<input name="q" type="search" placeholder="标题或正文" value="" required autofocus></label>
+<dialog id="find"><form action="/archive/"><label>搜索文章<input name="q" type="search" placeholder="标题、正文或标签…" value="" required autofocus></label>
 <button class="btn">搜索</button> <button type="button" onclick="this.closest('dialog').close()">取消</button></form></dialog>
 
 <main>
-<section class="hero "><div class="wrap">
-<div class="kicker"><i></i> PERSONAL JOURNAL &nbsp; / &nbsp; DDDF152</div>
+<section class="hero ">
+<div class="hero-spine" aria-hidden="true"></div>
+<div class="wrap">
+<div class="hero-top-meta">
+<div class="kicker"><i></i> DDDF // LOG.06 &nbsp;/&nbsp; THOUGHT ARCHIVE</div>
+<span class="hero-x-box" aria-hidden="true">×</span>
+</div>
+<div class="hero-deco-num" aria-hidden="true">06</div>
 <h1>文学与<span>哲思</span></h1>
 <p>记下读过的书，和生活留给我的问题。</p>
-<form class="home-search" action="/archive/" role="search">
-<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-<input id="front-search" name="q" value="" maxlength="100" type="search" placeholder="搜索标题、正文或标签…" aria-label="搜索标题、正文或标签">
-<button type="submit">搜索</button>
-</form></div><div id="sky" data-interval="0" aria-hidden="true"></div></section>
+<div class="hero-telemetry">
+<span class="ht-dot" aria-hidden="true"></span>
+<span class="px-meta">PERSONAL READING &amp; ESSAY CURATION</span>
+</div>
+</div>
+<div id="sky" data-interval="0" aria-hidden="true"></div>
+</section>
 
 <section class="wrap dashboard" aria-label="首页速览">
 <div class="home-pair">
 <section class="author-pane glass-cut">
+<div class="gr-strip-head">
+<span class="strip-badge">UNIT 01</span>
+<span class="strip-code">ARCHIVIST // DDDF152</span>
+<span class="px-meta strip-status"><i></i>ONLINE</span>
+</div>
+<div class="author-body">
 <div class="id-row">
 <a class="portrait" href="/about/" aria-label="关于 DDDF152">
 <svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="24"/><path d="M36 3v66M3 36h66M15 14l42 44M36 12a24 24 0 0 0 0 48z" fill="currentColor"/></svg>
 </a>
-<div><div class="id-name"><a href="/about/">DDDF152</a><a class="rank" href="/lab/">LV.1</a></div>
+<div><div class="id-name"><a href="/about/">DDDF152</a></div>
 <p>这里收录我写的文章，关于文学，也关于日常生活里的哲学问题。</p></div>
 </div>
 <div class="author-foot">
 <div class="author-counts">
-<a href="/archive/?kind=article" title="已发布的原创文章，不含示例"><strong>0</strong>文章</a>
-<a href="/read/chatter/"><strong>0</strong>杂谈</a>
-<a href="/explore/photowall/"><strong>0</strong>照片</a>
+<a class="is-empty" href="/archive/?kind=article" title="已发布的原创文章，不含示例"><strong>0</strong>文章</a>
+<a class="is-empty" href="/read/chatter/"><strong>0</strong>杂谈</a>
+<a class="is-empty" href="/explore/photowall/"><strong>0</strong>照片</a>
+<span class="px-meta standby-chip">筹备首发中</span>
 </div>
 <div class="author-icons">
 <a href="/read/moment/" aria-label="说说" title="说说"><svg viewBox="0 0 24 24"><path d="M4 19V5h9M5 19h14v-7m-9 2 1-4 8-8 3 3-8 8z"/></svg></a>
@@ -71,8 +93,15 @@
 <a href="/messages/" aria-label="留言" title="留言"><svg viewBox="0 0 24 24"><path d="M2 5h20v14H2ZM2 5l10 8L22 5"/></svg></a>
 
 </div></div>
+</div>
 </section>
 <section id="home-radio" class="glass-cut" aria-label="首页音乐播放器">
+<div class="gr-strip-head">
+<span class="strip-badge">UNIT 02</span>
+<span class="strip-code">SOUNDTRACK</span>
+<a class="playlist-link" href="/explore/music/" aria-label="查看歌单" title="查看歌单"><svg viewBox="0 0 24 24"><path d="M2 5h19M2 11h12M2 17h8m9 0V9l3 1"/><circle cx="16" cy="18" r="3"/></svg></a>
+</div>
+<div class="radio-body">
 <div class="radio-top">
 <a class="vinyl" href="/explore/music/" aria-label="音乐馆"><img alt="" id="artwork" src="/static/night.jpg"></a>
 <div class="song-info">
@@ -80,7 +109,6 @@
 <strong id="track-name">长廊微光</strong>
 <small id="track-artist">钢琴 · 纯音乐</small>
 </div>
-<a class="playlist-link" href="/explore/music/" aria-label="查看歌单" title="查看歌单"><svg viewBox="0 0 24 24"><path d="M2 5h19M2 11h12M2 17h8m9 0V9l3 1"/><circle cx="16" cy="18" r="3"/></svg></a>
 </div>
 <div class="seekline"><time id="elapsed">00:00</time><input id="track-seek" type="range" min="0" max="100" value="0" step=".1" aria-label="播放进度"><time id="duration">--:--</time></div>
 <div class="transport">
@@ -89,26 +117,31 @@
 <button aria-label="播放" id="play-toggle"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4v16l13-8Z"/></svg></button>
 <button aria-label="下一曲" id="go-next"><svg viewBox="0 0 24 24"><path fill="currentColor" d="m6 5 10 7-10 7Zm12 0v14"/></svg></button>
 <button aria-label="静音" id="sound"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM15 9q3 3 0 6m3-9q6 6 0 12"/></svg></button>
+</div>
 </div></section>
 
 </div>
 <div class="voice-strip" id="line-strip">
+<div class="voice-left">
 <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+<span class="voice-tag">DISPATCH //</span>
 
-<span id="song-line" data-default="记下读过的书，和生活留给我的问题。">记下读过的书，和生活留给我的问题。</span>
-<a href="/explore/music/" aria-label="打开音乐馆" title="打开音乐馆"><svg viewBox="0 0 24 24"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></svg></a>
+<span id="song-line" data-default="在读摘录 · 「记忆中的形象一旦被词语固定住，就给抹掉了。」——卡尔维诺">在读摘录 · 「记忆中的形象一旦被词语固定住，就给抹掉了。」——卡尔维诺</span>
+
+</div>
+<button type="button" id="dispatch-next" class="dispatch-btn" title="切换下一条读书摘录">NEXT ▸</button>
 </div>
 <div class="home-grid">
 <section class="deck feature" data-rotate="0" aria-label="最新文章">
 
-<a class="sheet" href="/archive/"><div class="sheet-copy"><div class="sheet-info">ARCHIVE</div><h2>文章归档</h2></div></a>
+<a class="sheet" href="/archive/"><div class="sheet-copy"><div class="sheet-info">01 // ARCHIVE</div><h2>文章归档</h2></div></a>
 
 
 </section>
 
 <section class="deck gallery" data-rotate="0" aria-label="照片墙">
 
-<a class="sheet sample-wall" href="/explore/photowall/"><div class="sheet-copy"><div class="sheet-info">PHOTO WALL</div><h2>照片墙</h2></div></a>
+<a class="sheet sample-wall" href="/explore/photowall/"><div class="sheet-copy"><div class="sheet-info">02 // PHOTO WALL</div><h2>照片墙</h2></div></a>
 
 
 
@@ -116,29 +149,39 @@
 
 <section class="deck notes" data-rotate="0" aria-label="杂谈">
 
-<a class="sheet" href="/read/chatter/"><div class="sheet-copy"><div class="sheet-info">FIELD NOTES</div><h2>杂谈</h2><p>日常片段与未成篇的思绪。</p></div></a>
+<a class="sheet" href="/read/chatter/"><div class="sheet-copy"><div class="sheet-info">03 // FIELD NOTES</div><h2>杂谈</h2><div class="note-preview"><span class="note-ts">2026.12</span><p>日常片段与未成篇的思绪——在秩序与碎片之间保留可回溯的阅读坐标。</p></div></div></a>
 
 
 
 </section>
 
-<button class="glass-cut" type="button" id="home-theme" aria-label="切换首页昼夜模式">
-<svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="25"/><circle cx="38" cy="38" r="30" stroke-dasharray="1 4"/><path d="M38 13a25 25 0 0 0 0 50z" fill="currentColor"/><path d="M38 2v10m0 52v10M2 38h10m52 0h10"/></svg>
-<strong>日间模式</strong><small>切换至夜间</small>
-</button>
+<section class="deck projects-card" aria-label="项目">
+<a class="sheet" href="/explore/projects/">
+<div class="sheet-copy">
+<div class="sheet-info">04 // PROJECTS</div>
+<h2>项目</h2>
+<p>独立工具、前端实验与持续维护的造物清单。</p>
 </div>
-<div class="desk-status"><time id="clock">01:48:21</time>
-<span><i></i><b style="font-weight:inherit" data-started="2026-12-14">建站 1 天</b></span>
-<a href="/lab/">灵境</a><a href="/random/">随机阅读</a><a href="#articles">浏览文章</a></div>
+</a>
+</section>
+</div>
+<div class="desk-status">
+<time id="clock">13:03:26</time>
+<span class="uptime-readout"><i></i><b class="px-meta" style="font-weight:normal" data-started="2026-12-14">建站 1 天</b></span>
+<div class="status-links"><a href="/lab/">灵境</a><a href="/random/">随机阅读</a><a href="#articles">浏览文章</a>
+<button type="button" id="home-theme" class="status-theme-btn" aria-label="切换首页昼夜模式"><strong>日间模式</strong><small>切换至夜间</small></button></div>
+</div>
 </section>
 
 
 
 
 <div class="wrap listing" id="articles">
-<div class="listhead"><h2>文章列表</h2>
+<div class="listhead">
+<h2><span class="sec-num">05 //</span>文章列表</h2>
 <div class="filters"><a class="selected" href="/?q=#articles">全部</a>
-<a class="" href="/?cat=essay&q=#articles">长文</a><a class="" href="/?cat=book&q=#articles">读书</a><a class="" href="/?cat=life&q=#articles">随笔</a></div></div>
+<a class="" href="/?cat=essay&q=#articles">长文</a><a class="" href="/?cat=book&q=#articles">读书</a><a class="" href="/?cat=life&q=#articles">随笔</a></div>
+</div>
 
 <p class="empty">这里还没有符合条件的文章。 <a href="/#articles">查看全部</a></p>
 </div></main>
@@ -156,5 +199,18 @@
 <details><summary>计算器</summary><div id="calc"><output>0</output></div></details>
 <div class="actions"><button onclick="window.scrollTo({top:0,behavior:'smooth'})">回到顶部</button><button id="hide-pet">本次收起</button></div></dialog>
 
-<footer class="wrap"><span>© 2026 DDDF152</span><button type="button" onclick="scrollTo({top:0,behavior:'smooth'})">回到顶部</button></footer>
+<footer class="wrap gr-footer">
+<div class="foot-left">
+<svg class="globe-mark" viewBox="0 0 36 36" fill="none" aria-hidden="true"><circle cx="18" cy="18" r="15" stroke="currentColor" stroke-width="1.3"/><ellipse cx="18" cy="18" rx="7.5" ry="15" stroke="currentColor" stroke-width="1.1"/><path d="M3 18h30M5.5 10.5h25M5.5 25.5h25M18 3v30" stroke="currentColor" stroke-width="1"/></svg>
+<span class="px-meta">© 2026 DDDF152 // THOUGHT ARCHIVE</span>
+
+
+</div>
+<div class="foot-right">
+<i class="gr-barcode" aria-hidden="true"></i>
+<span class="foot-code" aria-hidden="true">LOG // 06</span>
+
+<button type="button" class="foot-top" onclick="scrollTo({top:0,behavior:'smooth'})">TOP ↑</button>
+</div>
+</footer>
 </body></html>
