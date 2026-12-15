@@ -694,10 +694,18 @@ async function init(){
 }
 init().catch(()=>info('曲库加载失败，请刷新重试。'));
 
-// Native navigation is the default. Intercept only to preserve active audio.
+// Warm public menu pages without blocking normal links or music startup.
 if(!online)return;
 const publicPath=/^\/(?:$|archive\/|article\/\d+\/|about\/|messages\/|explore\/[\w-]+\/|read\/[\w-]+\/|lab\/(?:[\w-]+\/)?)$/;
 let pending,loaded=location.pathname;
+let pages={};
+fetch('/static/nav-pages.json?v=nav3',{priority:'low'})
+  .then(r=>r.ok?r.json():{}).then(data=>{if(data&&typeof data==='object')pages=data}).catch(()=>{});
+function cancelVisit(){
+  pending?.abort();
+  pending=null;
+  document.documentElement.classList.remove('page-pending');
+}
 async function visit(target,back=false){
   if(!back&&pending?.href===target.href)return;
   pending?.abort();
@@ -712,11 +720,15 @@ async function visit(target,back=false){
     if(back||location.href===target.href)location.reload();
     else location.assign(target.href);
   };
-  const timer=setTimeout(fallback,3500);
+  const timer=setTimeout(fallback,8000);
   try{
-    const r=await fetch(target,{signal:task.signal,redirect:'error'});
-    if(!r.ok||!r.headers.get('Content-Type')?.includes('text/html'))throw Error('page');
-    const next=new DOMParser().parseFromString(await r.text(),'text/html');
+    let html=pages[target.pathname];
+    if(!html){
+      const r=await fetch(target,{signal:task.signal,redirect:'error'});
+      if(!r.ok||!r.headers.get('Content-Type')?.includes('text/html'))throw Error('page');
+      html=await r.text();
+    }
+    const next=new DOMParser().parseFromString(html,'text/html');
     if(task.signal.aborted)return;
     if(!next.querySelector('main')||!next.querySelector('#player')||!next.querySelector('script[data-online]'))throw Error('layout');
     const css=['/static/home.css','/static/reading.css'];
@@ -766,14 +778,21 @@ window.blogRandom=async()=>{
   visit(new URL(path,location.origin));
 };
 document.addEventListener('click',e=>{
-  if(audio.paused||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
   const a=e.target.closest('a[href]');
   if(!a||a.target||a.hasAttribute('download'))return;
   const u=new URL(a.href);
   if(u.origin!==location.origin)return;
+  // Let the browser follow the original href on retry or a cold, idle player.
+  if(pending?.href===u.href||(audio.paused&&!(a.closest('header nav')&&pages[u.pathname]))){
+    cancelVisit();
+    return;
+  }
   if(u.pathname==='/random/'){e.preventDefault();window.blogRandom();return}
   if(!publicPath.test(u.pathname)||(u.hash&&u.pathname===location.pathname&&u.search===location.search))return;
-  e.preventDefault();$('#explore').open=false;visit(u);
+  e.preventDefault();
+  const menu=$('#explore');if(menu)menu.open=false;
+  visit(u);
 });
 document.addEventListener('submit',e=>{
   const f=e.target;
