@@ -61,7 +61,7 @@ function lab(html,posts,wanted){
   const months=[...new Set([now,...posts.map(monthOf)])].sort().reverse();
   const month=months.includes(wanted)?wanted:now;
   const links=months.map(m=>'<a href="/lab/'+m+'/"'+(month===m?' aria-current="true"':'')+'>'+m+'</a>').join('');
-  const rows=posts.filter(p=>monthOf(p)===month).map(p=>'<a href="/article/'+p.id+'/" class="'+p.category+'"><i></i><time>'+date(p).slice(5)+'</time>'+esc(p.title)+'</a>').join('');
+  const rows=posts.filter(p=>monthOf(p)===month).map(p=>'<a href="/article/'+p.id+'/" class="'+p.category+'" data-words="'+p.signature.words+'" data-seed="'+p.signature.seed+'" data-motif="'+p.signature.motif+'"><i></i><time>'+date(p).slice(5)+'</time><strong>'+esc(p.title)+'</strong></a>').join('');
   return html.replace(/<div class="actions taglist">.*?<\/div>/,()=>'<div class="actions taglist">'+links+'</div>')
     .replace(/\d{4}-\d\d 的留言簿/,month+' 的留言簿').replace(/data-topic="lab-[\d-]+"/,'data-topic="lab-'+month+'"')
     .replace(/<div id="memory" class="bottles">[\s\S]*?<\/div>/,()=>'<div id="memory" class="bottles">'+(rows||'<p>本月还没有发布内容。</p>')+'</div>');
@@ -153,7 +153,7 @@ export async function onlinePage(request,env,url){
   try{
     const [file,posts,pictures]=await Promise.all([
       env.ASSETS.fetch(new Request(url.origin+(memory?'/lab/':url.pathname),{method:request.method})),
-      wall?[]:livePosts(env.DB,null,!!section?.[1]||isArchive&&!!url.searchParams.get('q'),section?.[1]||section?.[2]),
+      wall?[]:livePosts(env.DB,null,memory?'lab':!!section?.[1]||isArchive&&!!url.searchParams.get('q'),section?.[1]||section?.[2]),
       isArchive||section||memory?[]:photos(env.DB,wall?'all':'summary')
     ]);
     if((!memory&&!isAbout&&!posts.length&&!pictures.length)||!file.ok||request.method==='HEAD')return file;

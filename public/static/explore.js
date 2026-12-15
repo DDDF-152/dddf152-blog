@@ -21,10 +21,99 @@ all('[data-copy],[data-share]').forEach(b=>b.onclick=async()=>{
   try{await navigator.clipboard.writeText(word);b.textContent='已复制';setTimeout(()=>b.textContent=original,1600)}
   catch{prompt('请复制',word)}
 });
-all('[data-mode]').forEach(btn=>btn.onclick=()=>{
-  $('#memory').className=btn.dataset.mode;
-  all('[data-mode]').forEach(b=>b.classList.toggle('btn',btn===b));
-});
+const lab=$('#memory');
+if(lab?.closest('.lab-stage')){
+  const items=all('#memory a'),modes=all('[data-mode]');
+  const motifs=[['潮汐','#27e7ff'],['星夜','#ad9aff'],['林野','#ccff00'],['回声','#ff91c8'],['思辨','#ffc74c'],['书页','#91c8ff'],['微光','#62ffcd']];
+  const fmt=n=>n.toLocaleString('zh-CN');
+  const stage=lab.closest('.lab-stage');
+  const label=stage.querySelector('.lab-readout b'),hint=stage.querySelector('.lab-key span');
+  const wire=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  wire.setAttribute('aria-hidden','true');wire.classList.add('lab-wire');lab.prepend(wire);
+  let total=0;
+  const graphics=items.map((node,index)=>{
+    const words=Number(node.dataset.words)||0,seed=Number(node.dataset.seed)||0;
+    total+=words;
+    const [name,color]=motifs[node.dataset.motif]||motifs[6];
+    const id='df'+index,rank=Math.min(1,Math.log1p(words/160)/3.8);
+    const level=169-Math.round(rank*100),r=16+rank*25;
+    let x=seed||index+1;
+    const rand=()=>((x=Math.imul(1664525,x)+1013904223>>>0)/4294967296);
+    const dots=(count,spread)=>Array.from({length:count},()=>`<circle cx="${(100+(rand()-.5)*spread).toFixed(1)}" cy="${(20+rand()*170).toFixed(1)}" r="${(rand()*1.35+.3).toFixed(1)}" fill="${rand()>.5?color:'#fff'}" opacity="${(.35+rand()*.65).toFixed(1)}"/>`).join('');
+    const tick=Array.from({length:11},(_,i)=>`<path d="M58 ${78+i*9}h${i%5?5:11}" stroke="#edffff" opacity=".75"/>`).join('');
+    const w=40+seed%9,base=seed%2?12:5;
+    const outline=`M80 40V54L${100-w} 77V${182-base}L${100-w+base} 182H${100+w-base}L${100+w} ${182-base}V77L120 54V40Z`;
+    const bottle=`<ellipse cx="100" cy="190" rx="73" ry="10" fill="none" stroke="${color}" stroke-dasharray="13 4 1 3" opacity=".55"/>
+      <ellipse cx="100" cy="188" rx="52" ry="5" fill="url(#${id}halo)"/>
+      <clipPath id="${id}clip"><path d="${outline}"/></clipPath>
+      <path d="${outline}" stroke="#c7f8ff" stroke-width="1.6" fill="#183c84" fill-opacity=".55"/>
+      <g clip-path="url(#${id}clip)">
+      <path d="M48 ${level}q24 -8 52 0t52 0V190H48Z" fill="url(#${id}ink)"/>
+      <path d="M48 ${level}q24 -8 52 0t52 0" fill="none" stroke="#fff" stroke-width="2"/>
+      ${dots(12+Math.round(rank*22),80)}
+      <path d="M50 62L133 181H55Z" fill="#fff" opacity=".09"/>
+      <path d="M56 48H145V184H56Z" fill="url(#${id}glass)"/>
+      <path d="M85 45V57L${107-w} 80V164M${w+93} 88V158" fill="none" stroke="white" opacity=".72" stroke-width="2"/>
+      ${tick}<path d="M55 172H145V185H55Z" fill="#071b49" opacity=".62"/>
+      <path d="M64 177H136" stroke="${color}" stroke-width="2"/>
+      </g>
+      <path d="M78 26H122V49H78Z" fill="#061634" stroke="#fff"/>
+      <rect x="74" y="22" width="52" height="17" rx="3" fill="url(#${id}metal)" stroke="#eafcff"/>
+      <path d="M78 31H123" stroke="#081733" stroke-width="11" stroke-dasharray="1.4 3.4"/>
+      <path d="M78 44H122" stroke="${color}" stroke-width="3"/>
+      <path d="M78 103H122V131H78Z" fill="#051538" stroke="${color}"/>
+      <text x="100" y="122" text-anchor="middle" fill="white" font-size="14" font-family="monospace">#${String(index+1).padStart(2,'0')}</text>
+      <path d="M28 ${level}h19l-6 -4v8l6 -4" fill="${color}" stroke="${color}"/>`;
+    const orbit=Array.from({length:1+Math.floor(rank*3)},(_,i)=>{
+      const a=(seed%116)+i*57,rx=57+9*i;
+      return `<g transform="rotate(${a} 100 105)"><ellipse cx="100" cy="105" rx="${rx}" ry="${16+i*6}" stroke="${color}" opacity=".73" fill="none" stroke-width="1"/><circle cx="${100-rx}" cy="105" r="${2+i}" fill="white"/></g>`;
+    }).join('');
+    const star=`${dots(32,188)}<circle cx="100" cy="105" r="87" stroke="${color}" opacity=".38" stroke-dasharray="1 6" fill="none"/>
+      <circle cx="100" cy="105" r="${r*2.2}" fill="url(#${id}halo)"/>${orbit}
+      <g transform="translate(100 105) rotate(${seed%35-17}) scale(${r/26})">
+      <path d="M0 -53L5 -8 24 -23 9 -4 47 0 9 4 24 23 5 8 0 53 -5 8 -24 23 -9 4 -47 0 -9 -4 -24 -23 -5 -8Z" fill="${color}"/>
+      <path d="M0 -37L5 -4 32 0 5 4 0 37 -5 4 -32 0 -5 -4Z" fill="white"/></g>`;
+    node.style.setProperty('--signal',color);
+    node.style.setProperty('--drift',(index%2?-1:1)*(12+seed%20)+'px');
+    const meta=document.createElement('small');
+    meta.textContent=name+'　/　'+fmt(words)+' 字';node.append(meta);
+    const defs=`<defs><linearGradient id="${id}glass"><stop stop-color="#efffff" stop-opacity=".55"/><stop offset=".22" stop-color="#cefaff" stop-opacity=".08"/><stop offset=".72" stop-color="#000a38" stop-opacity=".1"/><stop offset="1" stop-color="#e7ffff" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="${id}metal"><stop stop-color="#4969a8"/><stop offset=".32" stop-color="white"/><stop offset=".8" stop-color="#5574ab"/><stop offset="1" stop-color="white"/></linearGradient>
+    <linearGradient id="${id}ink" x2="0" y2="1"><stop stop-color="${color}"/><stop offset="1" stop-color="#1643be"/></linearGradient>
+    <radialGradient id="${id}halo"><stop stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient></defs>`;
+    return mode=>{node.querySelector('i').innerHTML=`<svg viewBox="0 0 200 210" aria-hidden="true">${defs}${mode==='stars'?star:bottle}</svg>`};
+  });
+  stage.querySelector('.lab-readout span').textContent=items.length+' 篇　/　'+fmt(total)+' 字';
+  function connect(){
+    if(!lab.classList.contains('stars'))return;
+    const rect=lab.getBoundingClientRect();
+    const points=items.map(a=>{
+      const box=a.querySelector('i').getBoundingClientRect();
+      return [box.x-rect.x+box.width/2,box.y-rect.y+box.height/2];
+    });
+    wire.innerHTML=points.slice(1).map(([x,y],i)=>{
+      const [px,py]=points[i],from=px>x?points.slice(0,i+1).reverse().find(p=>Math.abs(p[0]-x)<2):null;
+      const gap=points.length>1?Math.abs(points[1][0]-points[0][0])/2:0;
+      if(from||px===x){
+        const top=from?from[1]:py,edge=gap?x+gap:rect.width-14;
+        return `<path d="M${x} ${top}L${edge} ${top+42}V${y-42}L${x} ${y}"/>`;
+      }
+      return `<path d="M${px} ${py}L${x} ${y}"/>`;
+    }).join('');
+  }
+  function render(mode){
+    lab.className=mode;
+    const stars=mode==='stars';
+    label.textContent=stars?'02 // STAR MAP':'01 // VESSELS';
+    hint.textContent=stars?'篇幅越长，星核越大，轨道越多。颜色对应文中意象。':'液面高度随字数上升，色彩取自文中的意象。';
+    modes.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+    graphics.forEach(draw=>draw(mode));connect();
+  }
+  modes.forEach(btn=>btn.onclick=()=>{if(btn.dataset.mode!==lab.className)render(btn.dataset.mode)});
+  render('bottles');
+  const observer=new ResizeObserver(connect);observer.observe(lab);
+  signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
+}
 const lookup=$('#songinfo');
 if(lookup)lookup.onclick=async()=>{
   const data=new FormData();

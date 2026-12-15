@@ -34,12 +34,27 @@ async function readPublished(db,query,...args){
   }
   catch(e){if(/no such table: (?:main\.)?online_posts/i.test(e.message))return [];throw e}
 }
+// Use only text rendered in the public article, never a pending draft.
+function signature(html,title,tags){
+  const text=html.replace(/<[^>]*>/g,' ').replace(/&(?:amp|lt|gt|quot|#\d+);/g,' ');
+  const words=(text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[\p{Script=Latin}\d]+|[\p{L}\p{N}]/gu)||[]).length;
+  const patterns=[/海|潮|河|湖|雨|水|浪|舟|岛|岸/g,/夜|星|月|宇宙|天空|光|银河|太阳/g,/树|花|草|山|林|春|秋|雪|叶|风/g,/记忆|曾经|过去|时间|回忆|故乡|童年|梦|岁月/g,/存在|自由|意识|意义|真理|世界|生命|死亡|孤独|灵魂/g,/书|诗|读|作者|文学|小说|故事|文字/g];
+  const scores=patterns.map(re=>new Set(text.match(re)).size+4*new Set((title+' '+tags.join(' ')).match(re)).size);
+  let hash=2166136261;
+  for(const c of text)hash=Math.imul(hash^c.codePointAt(0),16777619);
+  return {words,motif:Math.max(...scores)?scores.indexOf(Math.max(...scores)):6,seed:hash>>>0};
+}
 export async function livePosts(db,id=null,full=false,kind=null){
-  const sql='SELECT id,live,published'+(full?',html':'')+' FROM online_posts WHERE live IS NOT NULL '+
+  const columns=full==='lab'?",CASE WHEN json_extract(live,'$.signature') IS NULL THEN html END AS html":full?',html':'';
+  const sql='SELECT id,live,published'+columns+' FROM online_posts WHERE live IS NOT NULL '+
     (id!==null?'AND id=?':(kind?"AND json_extract(live,'$.kind')=? ":'')+'ORDER BY published DESC,id DESC');
   const rows=await readPublished(db,sql,...(id!==null?[id-OFFSET]:kind?[kind]:[]));
-  return rows.map(row=>({kind:'article',...JSON.parse(row.live),id:row.id+OFFSET,author,published:row.published,
-    ...(full?{body:row.html}:{})}));
+  return rows.map(row=>{
+    const p={kind:'article',...JSON.parse(row.live),id:row.id+OFFSET,author,published:row.published};
+    if(full==='lab')p.signature??=signature(row.html||'',p.title,p.tags);
+    else if(full)p.body=row.html;
+    return p;
+  });
 }
 export async function labMonth(db,topic){
   if(!/^lab-20\d\d-(0[1-9]|1[0-2])$/.test(topic))return false;
@@ -228,7 +243,7 @@ export async function studio(env,url,post,data){
     if(new TextEncoder().encode(html).length>600000)return error('文章格式过于复杂，请拆成两篇。');
     const summary=draft.summary||draft.body.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/[#>*_`\s]+/g,' ').trim().slice(0,110);
     const tags=[...new Set(draft.tags.split(/[，,\s#]+/).filter(Boolean))];
-    live=JSON.stringify({kind:draft.kind,inLab:draft.inLab,issue:draft.issue,link:draft.link,title:draft.title,category:draft.category,summary,tags,cover:draft.cover,
+    live=JSON.stringify({signature:signature(html,draft.title,tags),kind:draft.kind,inLab:draft.inLab,issue:draft.issue,link:draft.link,title:draft.title,category:draft.category,summary,tags,cover:draft.cover,
       minutes:Math.max(1,Math.ceil(draft.body.length/400))});
   }
   let stmt;
