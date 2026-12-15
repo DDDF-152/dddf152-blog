@@ -326,7 +326,9 @@ async function init(){
   const restore=library.has(last.id);
   selected=restore;
   player.hidden=!restore;
-  choose(restore?last.id:queue[0],false,restore?last.time:0);
+  const playable=queue.find(id=>Boolean(library.get(id)?.url));
+  const initialId=restore?last.id:(playable||'ambient-a');
+  choose(initialId,false,restore?last.time:0);
   mount();
 }
 init().catch(()=>info('曲库加载失败，请刷新重试。'));

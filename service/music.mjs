@@ -110,10 +110,59 @@ export async function musicStudio(env,post,data){
     await db.prepare(replace).bind('list:'+number,JSON.stringify(item)).run();
     return json({count:item.tracks.length});
   }
+  if(action==='purge_r2_music'){
+    let deletedFiles=0;
+    const keysToDelete=new Set();
+    if(env.IMAGES&&typeof env.IMAGES.list==='function'){
+      let cursor,pages=0;
+      while(pages<50){
+        const batch=await env.IMAGES.list({prefix:'music/',cursor,limit:1000});
+        pages++;
+        for(const obj of batch.objects||[])keysToDelete.add(obj.key);
+        if(!batch.truncated||!batch.cursor)break;
+        cursor=batch.cursor;
+      }
+    }
+    const rows=await readRows(db);
+    let updatedTracks=0;
+    for(const {slot,data:raw} of rows){
+      if(!slot.startsWith('track:'))continue;
+      const item=JSON.parse(raw);
+      if(item.removed||item.original)continue;
+      const uMatch=typeof item.url==='string'?media.exec(item.url):null;
+      const cMatch=typeof item.cover==='string'?media.exec(item.cover):null;
+      if(uMatch)keysToDelete.add('music/'+uMatch[1]+'.'+uMatch[2]);
+      if(cMatch)keysToDelete.add('music/'+cMatch[1]+'.'+cMatch[2]);
+      if(!uMatch&&!cMatch)continue;
+      updatedTracks++;
+      if(item.id.startsWith('u:')&&uMatch&&!item.number){
+        await db.prepare(replace).bind(slot,JSON.stringify({id:item.id,removed:true})).run();
+      }else{
+        const next={...item,url:uMatch?'':item.url,cover:cMatch?'':item.cover};
+        if(!next.url&&!next.number)await db.prepare(replace).bind(slot,JSON.stringify({id:item.id,removed:true})).run();
+        else await db.prepare(replace).bind(slot,JSON.stringify(next)).run();
+      }
+    }
+    for(const key of keysToDelete){
+      try{if(env.IMAGES)await env.IMAGES.delete(key);deletedFiles++}catch{}
+      await removeR2Object(db,key);
+    }
+    return json({ok:true,deletedFiles,updatedTracks});
+  }
   if(!['save','remove','restore'].includes(action))return fail('未知音乐操作。');
   const id=data.id||(action==='save'?'u:'+crypto.randomUUID():'');
   if(typeof id!=='string'||!/^(?:u:[a-f0-9-]{36}|n:[1-9]\d{0,16})$/.test(id))return fail('曲目编号不正确。');
   let item={id,removed:true};
+  let cleanupPaths=[];
+  if(action==='remove'&&data.deleteFile===true){
+    const prevRow=await db.prepare('SELECT data FROM music_library WHERE slot=?').bind('track:'+id).first();
+    if(prevRow){
+      const prev=JSON.parse(prevRow.data);
+      for(const field of ['url','cover']){
+        if(typeof prev[field]==='string'&&media.test(prev[field]))cleanupPaths.push(prev[field]);
+      }
+    }
+  }
   if(action==='restore'){
     if(!id.startsWith('n:'))return fail('只能恢复歌单曲目。');
     // Removing a per-song override exposes the list metadata again. Keep a fresh revision.
@@ -128,6 +177,25 @@ export async function musicStudio(env,post,data){
     item={id,title,artist,url,cover,number,priority,lyrics:clean(data.lyrics,50000),hidden:data.hidden===true};
   }
   await db.prepare(replace).bind('track:'+id,JSON.stringify(item)).run();
+  if(cleanupPaths.length&&env.IMAGES){
+    const remaining=await readRows(db);
+    const inUse=new Set();
+    for(const {slot,data:raw} of remaining){
+      if(!slot.startsWith('track:'))continue;
+      const t=JSON.parse(raw);
+      if(t.removed||t.original)continue;
+      if(typeof t.url==='string'&&media.test(t.url))inUse.add(t.url);
+      if(typeof t.cover==='string'&&media.test(t.cover))inUse.add(t.cover);
+    }
+    for(const p of cleanupPaths){
+      if(inUse.has(p))continue;
+      const m=media.exec(p);
+      if(!m)continue;
+      const key='music/'+m[1]+'.'+m[2];
+      try{await env.IMAGES.delete(key)}catch{}
+      await removeR2Object(db,key);
+    }
+  }
   return json({ok:true,id});
 }
 

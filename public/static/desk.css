@@ -60,6 +60,12 @@ body{padding:0 10px}#auth input{flex-basis:100%}#auth button,#auth select{paddin
 #sound-desk :is(input,button,textarea){margin-right:0}
 #sound-desk :is(.music-tools,li){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #sound-desk :is(.music-tools,li)>:first-child{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
+.music-head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.music-scope{display:flex;gap:4px;flex:0 0 auto!important}
+.music-scope button{background:none;color:#435775;font-size:13px;padding:5px 10px;border:1px solid var(--line)}
+.music-scope button[aria-pressed=true]{background:#e4edff;color:var(--blue);border-color:var(--blue)}
+.danger-btn{color:#ae2942!important;border-color:#e8b4be!important}
+.danger-btn:hover{background:#fff0f3!important}
 #music-note{position:sticky;bottom:0;background:white;color:var(--blue);margin:0;padding:6px 0}
 #music-note:empty{display:none}
 .music-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px 20px}

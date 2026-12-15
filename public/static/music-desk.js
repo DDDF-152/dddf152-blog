@@ -2,7 +2,7 @@ const soundDesk=(()=>{
   const $=byId, pane=$('music-pane'), editor=$('music-edit'), browser=$('music-browser');
   const api=data=>call('',data,'/api/studio/music');
   const fields=['title','artist','number','url','cover','priority','lyrics'];
-  let tracks=[],current=null,count=30,busy=false,dirty=false;
+  let tracks=[],current=null,count=30,busy=false,dirty=false,scope='all';
   function feedback(text,error=false){
     $('music-note').textContent=text;
     $('music-note').style.color=error?'#9d2241':'';
@@ -27,7 +27,12 @@ const soundDesk=(()=>{
   }
   function render(){
     const q=$('music-filter').value.trim().toLowerCase();
-    const items=tracks.filter(t=>[t.title,t.artist,t.number].join(' ').toLowerCase().includes(q));
+    const items=tracks.filter(t=>{
+      const isCustom=Boolean(t.url);
+      if(scope==='custom'&&!isCustom)return false;
+      if(scope==='netease'&&isCustom)return false;
+      return [t.title,t.artist,t.number].join(' ').toLowerCase().includes(q);
+    });
     $('music-total').textContent=items.length+' 首';
     $('music-more').hidden=items.length<=count;
     const rows=$('music-rows');rows.replaceChildren();
@@ -37,21 +42,28 @@ const soundDesk=(()=>{
         button('编辑',()=>edit(t)));
       rows.append(li);
     }
+    if(!items.length){
+      const empty=el('li','');
+      empty.textContent=scope==='custom'?'还没有你自己添加的歌曲，点击上方「＋ 添加歌曲」上传音频或填写直链。':'没有匹配的歌曲。';
+      rows.append(empty);
+    }
   }
   function edit(track){
     current=track;dirty=false;editor.hidden=!track;browser.hidden=!!track;
     $('music-new').hidden=!!track;$('music-import').hidden=!!track;
-    for(const name of fields)$('music-'+name).value=track?.[name]??(name==='priority'?(track?.id?0:1):'');
+    const purgeBtn=$('music-purge-r2');if(purgeBtn)purgeBtn.hidden=!!track;
+    for(const name of fields)$('music-'+name).value=track?.[name]??(name==='priority'?(track?.id?0:10):'');
     for(const name of ['file','picture','lrc'])$('music-'+name).value='';
     $('music-hidden').checked=!!track?.hidden;
     $('music-remove').hidden=!track?.id;
-    $('music-remove').textContent=track?.id?.startsWith('n:')?'恢复歌单原信息':'移除歌曲';
-    $('music-caption').textContent=track?.id?'编辑歌曲':'新增歌曲';
+    $('music-remove').textContent=track?.id?.startsWith('n:')?'恢复歌单原信息':'移除歌曲并释放 R2';
+    $('music-caption').textContent=track?.id?'编辑歌曲':'新增歌曲（上传音频或填直链）';
     feedback('');
     if(track)$('music-title').focus();
   }
   function reset(){
-    tracks=[];edit(null);pane.hidden=true;$('music-open').textContent='管理曲库';
+    tracks=[];scope='all';edit(null);pane.hidden=true;$('music-open').textContent='管理曲库';
+    for(const b of document.querySelectorAll('[data-music-scope]'))b.setAttribute('aria-pressed',String(b.dataset.musicScope==='all'));
     for(const name of ['music-filter','list-number'])$(name).value='';
     $('music-rows').replaceChildren();$('music-lists').replaceChildren();
   }
@@ -75,8 +87,34 @@ const soundDesk=(()=>{
     render();pane.hidden=false;$('music-open').textContent='收起曲库';
   }
   $('music-open').onclick=()=>{if(pane.hidden)task(load);else if(leave())reset()};
+  const quickAdd=$('music-quick-add');
+  if(quickAdd)quickAdd.onclick=()=>task(async()=>{if(pane.hidden)await load();edit({});return ''});
+  const purgeR2=$('music-purge-r2');
+  if(purgeR2)purgeR2.onclick=()=>{
+    if(!confirm('确定永久删除 R2 中的所有音乐与音乐封面文件？\n（不会影响博客文章插图和壁纸，删除后无法恢复。）'))return;
+    task(async()=>{
+      const r=await api({action:'purge_r2_music'});
+      await load();
+      if(typeof overview==='function')await overview();
+      return '已清空 R2 音乐：删除 '+r.deletedFiles+' 个文件，清理 '+r.updatedTracks+' 条曲目关联。';
+    });
+  };
+  for(const b of document.querySelectorAll('[data-music-scope]')){
+    b.onclick=()=>{
+      scope=b.dataset.musicScope;count=30;
+      for(const x of document.querySelectorAll('[data-music-scope]'))x.setAttribute('aria-pressed',String(x===b));
+      render();
+    };
+  }
   $('list-add').onclick=()=>task(()=>sync(number($('list-number').value,'list')));
   $('music-new').onclick=()=>edit({});
+  $('music-file').onchange=()=>{
+    const file=$('music-file').files[0];
+    if(file&&!$('music-title').value.trim()){
+      $('music-title').value=file.name.replace(/\.[^.]+$/,'').slice(0,180);
+    }
+    dirty=true;
+  };
   $('music-filter').oninput=()=>{count=30;render()};
   $('music-more').onclick=()=>{count+=30;render()};
   editor.oninput=()=>{dirty=true};
@@ -113,13 +151,15 @@ const soundDesk=(()=>{
         data[field]=$('music-'+field).value=await upload(input.files[0],kind);input.value='';
       }
     }
-    await api(data);edit(null);await load();return '已保存，刷新博客即可查看最新曲库。';
+    await api(data);edit(null);await load();if(typeof overview==='function')await overview();return '已保存并上线，刷新博客即可播放最新曲库。';
   });
   $('music-remove').onclick=()=>{
     const action=current.id.startsWith('n:')?'restore':'remove';
-    if(confirm(action==='restore'?'清除这首歌的自定义修改并恢复歌单信息？':'从曲库移除该歌曲？上传文件仍保留在私有存储中。'))task(async()=>{
-      await api({action,id:current.id});edit(null);await load();return '已更新。';
+    if(confirm(action==='restore'?'清除这首歌的自定义修改并恢复歌单信息？':'移除该歌曲并同时删除它占用的 R2 音频文件？'))task(async()=>{
+      await api({action,id:current.id,deleteFile:action==='remove'});edit(null);await load();
+      if(typeof overview==='function')await overview();
+      return '已移除并释放对应 R2 存储空间。';
     });
   };
-  return {reset,leave};
+  return {reset,leave,load};
 })();
