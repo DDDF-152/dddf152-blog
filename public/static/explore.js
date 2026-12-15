@@ -36,8 +36,6 @@ if(lab?.closest('.lab-stage')){
   ];
   const fmt=n=>n.toLocaleString('zh-CN');
   const stage=lab.closest('.lab-stage');
-  const wire=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  wire.setAttribute('aria-hidden','true');wire.classList.add('lab-wire');lab.prepend(wire);
   let total=0;
 
   items.forEach((node,index)=>{
@@ -46,17 +44,10 @@ if(lab?.closest('.lab-stage')){
     const motifIndex=node.dataset.motif!==undefined&&motifs[node.dataset.motif]?Number(node.dataset.motif):Math.abs(seed)%motifs.length;
     const [name,mid,deep,glow,accent]=motifs[motifIndex];
     const id='df'+index,rank=Math.min(1,Math.log1p(words/160)/3.8);
-    const starScale=0.72+rank*0.62;
+    const starScale=0.58+rank*0.57;
     let x=seed||index+1;
     const rand=()=>((x=Math.imul(1664525,x)+1013904223>>>0)/4294967296);
 
-
-    // Natural telescopic star field & diffraction spikes
-    const dust=Array.from({length:16},()=>{
-      const sx=(18+rand()*184).toFixed(1),sy=(18+rand()*184).toFixed(1);
-      const sr=(0.35+rand()*0.95).toFixed(2),sop=(0.18+rand()*0.58).toFixed(2);
-      return `<circle cx="${sx}" cy="${sy}" r="${sr}" fill="${rand()>.65?glow:'#eef6ff'}" opacity="${sop}"/>`;
-    }).join('');
 
     const orbitCount=1+Math.floor(rank*2.6);
     const orbits=Array.from({length:orbitCount},(_,i)=>{
@@ -71,16 +62,15 @@ if(lab?.closest('.lab-stage')){
     }).join('');
 
     const spikeH=(56*starScale).toFixed(1),spikeW=(46*starScale).toFixed(1),diag=(25*starScale).toFixed(1);
-    const coreR=(5.5+rank*5).toFixed(1);
+    const coreR=(2.8+rank*3.6).toFixed(1);
     const star=`
-      ${dust}
       <circle cx="110" cy="115" r="${(38+rank*34).toFixed(1)}" fill="url(#${id}nebula)"/>
-      <circle cx="110" cy="115" r="80" fill="none" stroke="${glow}" stroke-width=".6" stroke-dasharray="2 7" opacity=".2"/>
-      ${orbits}
-      <g class="lab-star-core" style="--td:${(4.4+rand()*2.8).toFixed(1)}s;--tdel:${(-rand()*5).toFixed(1)}s">
-        <line x1="110" y1="${115-Number(spikeH)}" x2="110" y2="${115+Number(spikeH)}" stroke="url(#${id}spikeV)" stroke-width="1.35" stroke-linecap="round"/>
-        <line x1="${110-Number(spikeW)}" y1="115" x2="${110+Number(spikeW)}" y2="115" stroke="url(#${id}spikeH)" stroke-width="1.25" stroke-linecap="round"/>
-        <g opacity=".45" transform="rotate(45 110 115)">
+      <circle cx="110" cy="115" r="80" fill="none" stroke="${glow}" stroke-width=".6" stroke-dasharray="2 7" opacity=".06"/>
+      <g class="lab-orbits">${orbits}</g>
+      <g class="lab-star-core" style="--td:${(10+rand()*7).toFixed(1)}s;--tdel:${(-rand()*5).toFixed(1)}s">
+        <line x1="110" y1="${115-Number(spikeH)}" x2="110" y2="${115+Number(spikeH)}" stroke="url(#${id}spikeV)" stroke-width="1.05" stroke-linecap="round"/>
+        <line x1="${110-Number(spikeW)}" y1="115" x2="${110+Number(spikeW)}" y2="115" stroke="url(#${id}spikeH)" stroke-width=".85" stroke-linecap="round"/>
+        <g opacity=".17" transform="rotate(45 110 115)">
           <line x1="110" y1="${115-Number(diag)}" x2="110" y2="${115+Number(diag)}" stroke="url(#${id}spikeV)" stroke-width=".85"/>
           <line x1="${110-Number(diag)}" y1="115" x2="${110+Number(diag)}" y2="115" stroke="url(#${id}spikeH)" stroke-width=".85"/>
         </g>
@@ -91,13 +81,8 @@ if(lab?.closest('.lab-stage')){
     node.style.setProperty('--signal',glow);
     node.style.setProperty('--signal-mid',mid);
     node.style.setProperty('--signal-ink',accent);
-    node.style.setProperty('--drift-y',((index%2?-1:1)*(10+Math.round(rand()*20)))+'px');
+    node.style.setProperty('--drift-y',([35,-72,67,-29][index%4]+Math.round(rand()*24))+'px');
     node.style.setProperty('--drift-x',((index%3-1)*(4+Math.round(rand()*10)))+'px');
-
-    const num=document.createElement('em');
-    num.className='lab-idx';
-    num.textContent=String(index+1).padStart(2,'0');
-    node.prepend(num);
 
     const meta=document.createElement('small');
     meta.innerHTML=`<b class="lab-dot" aria-hidden="true"></b>${name} · ${fmt(words)} 字`;
@@ -114,13 +99,13 @@ if(lab?.closest('.lab-stage')){
         <stop offset="38%" stop-color="${glow}" stop-opacity=".55"/>
         <stop offset="100%" stop-color="${glow}" stop-opacity="0"/>
       </radialGradient>
-      <linearGradient id="${id}spikeV" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id="${id}spikeV" gradientUnits="userSpaceOnUse" x1="110" y1="${115-Number(spikeH)}" x2="110" y2="${115+Number(spikeH)}">
         <stop offset="0%" stop-color="${glow}" stop-opacity="0"/>
         <stop offset="48%" stop-color="#ffffff" stop-opacity=".92"/>
         <stop offset="52%" stop-color="#ffffff" stop-opacity=".92"/>
         <stop offset="100%" stop-color="${glow}" stop-opacity="0"/>
       </linearGradient>
-      <linearGradient id="${id}spikeH" x1="0" y1="0" x2="1" y2="0">
+      <linearGradient id="${id}spikeH" gradientUnits="userSpaceOnUse" x1="${110-Number(spikeW)}" y1="115" x2="${110+Number(spikeW)}" y2="115">
         <stop offset="0%" stop-color="${glow}" stop-opacity="0"/>
         <stop offset="48%" stop-color="#ffffff" stop-opacity=".92"/>
         <stop offset="52%" stop-color="#ffffff" stop-opacity=".92"/>
@@ -141,37 +126,6 @@ if(lab?.closest('.lab-stage')){
     }
   }
 
-  function connect(){
-    const rect=lab.getBoundingClientRect();
-    const w=Math.max(1,rect.width),h=Math.max(1,rect.height);
-    wire.setAttribute('viewBox',`0 0 ${w.toFixed(0)} ${h.toFixed(0)}`);
-    const cx=w/2,cy=h/2,rad=Math.min(w,h)*0.42;
-    const chart=`<g class="lab-astrolabe">
-      <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}"/>
-      <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(rad*1.52).toFixed(1)}" stroke-dasharray="2 8"/>
-      <line x1="0" y1="${cy.toFixed(1)}" x2="${w.toFixed(1)}" y2="${cy.toFixed(1)}"/>
-      <line x1="${cx.toFixed(1)}" y1="0" x2="${cx.toFixed(1)}" y2="${h.toFixed(1)}"/>
-    </g>`;
-    const points=items.map(a=>{
-      const box=a.querySelector('i').getBoundingClientRect();
-      return [box.x-rect.x+box.width/2,box.y-rect.y+box.height/2];
-    });
-    const arcs=points.slice(1).map(([x,y],i)=>{
-      const [px,py]=points[i];
-      const mx=(px+x)/2,my=(py+y)/2;
-      const dx=x-px,dy=y-py,dist=Math.hypot(dx,dy)||1;
-      // Gentle natural astrometric bow proportional to segment length
-      const bow=Math.min(34,dist*0.14)*(i%2?-1:1);
-      const qx=mx-(dy/dist)*bow,qy=my+(dx/dist)*bow;
-      return `<path class="lab-constellation" d="M${px.toFixed(1)} ${py.toFixed(1)} Q${qx.toFixed(1)} ${qy.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}"/>`;
-    }).join('');
-    const nodes=points.map(([x,y])=>`<circle class="lab-node" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2"/>`).join('');
-    wire.innerHTML=chart+arcs+nodes;
-  }
-
-  requestAnimationFrame(connect);
-  const observer=new ResizeObserver(connect);observer.observe(lab);
-  signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
 }
 const lookup=$('#songinfo');
 if(lookup)lookup.onclick=async()=>{
