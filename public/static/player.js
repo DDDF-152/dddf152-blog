@@ -692,16 +692,27 @@ async function init(){
   }
   mount();
 }
-let ready=false;
-init().then(()=>{ready=true}).catch(()=>info('曲库加载失败，请刷新重试。'));
+init().catch(()=>info('曲库加载失败，请刷新重试。'));
 
-// Keep the shell, music library and player mounted across public pages.
+// Native navigation is the default. Intercept only to preserve active audio.
 if(!online)return;
 const publicPath=/^\/(?:$|archive\/|article\/\d+\/|about\/|messages\/|explore\/[\w-]+\/|read\/[\w-]+\/|lab\/(?:[\w-]+\/)?)$/;
 let pending,loaded=location.pathname;
 async function visit(target,back=false){
+  if(!back&&pending?.href===target.href)return;
   pending?.abort();
   const task=pending=new AbortController();
+  task.href=target.href;
+  document.documentElement.classList.add('page-pending');
+  const fallback=()=>{
+    if(pending!==task)return;
+    task.abort();
+    pending=null;
+    document.documentElement.classList.remove('page-pending');
+    if(back||location.href===target.href)location.reload();
+    else location.assign(target.href);
+  };
+  const timer=setTimeout(fallback,3500);
   try{
     const r=await fetch(target,{signal:task.signal,redirect:'error'});
     if(!r.ok||!r.headers.get('Content-Type')?.includes('text/html'))throw Error('page');
@@ -741,7 +752,11 @@ async function visit(target,back=false){
     const anchor=document.getElementById(target.hash.slice(1));
     if(anchor)anchor.scrollIntoView();else scrollTo({top:back?history.state?.scroll||0:0,behavior:'instant'});
 
-  }catch(e){if(!task.signal.aborted)location.assign(target.href)}
+  }catch(e){if(!task.signal.aborted)fallback()}
+  finally{
+    clearTimeout(timer);
+    if(pending===task){pending=null;document.documentElement.classList.remove('page-pending')}
+  }
 }
 window.blogRandom=async()=>{
   let path='/archive/';
@@ -751,25 +766,25 @@ window.blogRandom=async()=>{
   visit(new URL(path,location.origin));
 };
 document.addEventListener('click',e=>{
-  if(!ready||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  if(audio.paused||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
   const a=e.target.closest('a[href]');
   if(!a||a.target||a.hasAttribute('download'))return;
   const u=new URL(a.href);
   if(u.origin!==location.origin)return;
   if(u.pathname==='/random/'){e.preventDefault();window.blogRandom();return}
   if(!publicPath.test(u.pathname)||(u.hash&&u.pathname===location.pathname&&u.search===location.search))return;
-  e.preventDefault();visit(u);
+  e.preventDefault();$('#explore').open=false;visit(u);
 });
 document.addEventListener('submit',e=>{
   const f=e.target;
-  if(!ready||e.defaultPrevented||f.method!=='get')return;
+  if(audio.paused||e.defaultPrevented||f.method!=='get')return;
   const u=new URL(f.action);
   if(u.origin!==location.origin||!publicPath.test(u.pathname))return;
   u.search=new URLSearchParams(new FormData(f));if(u.pathname==='/'&&u.searchParams.get('q'))u.pathname='/archive/';
   e.preventDefault();visit(u);
 });
 addEventListener('popstate',()=>{
-  if(!publicPath.test(location.pathname)||(!selected&&!pending))return;
+  if(!publicPath.test(location.pathname)||(!history.state?.musicPage&&!pending&&location.pathname===loaded))return;
   if(location.pathname===loaded&&location.hash)return;
   visit(new URL(location.href),true);
 });
