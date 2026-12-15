@@ -200,8 +200,30 @@
     });
   }
 
-  // Capture click origin + draw next randomized mode for any same-origin page link
-  document.addEventListener('click', e => {
+  function waitAbortable(ms, signal) {
+    if (ms <= 0 || signal?.aborted) return Promise.resolve();
+    return new Promise(resolve => {
+      const id = setTimeout(done, ms);
+      function done() {
+        clearTimeout(id);
+        signal?.removeEventListener('abort', done);
+        resolve();
+      }
+      signal?.addEventListener('abort', done, { once: true });
+    });
+  }
+
+  let nativeRevealed = Boolean(window.__vtNative);
+  addEventListener('pagereveal', e => {
+    if (e.viewTransition) {
+      nativeRevealed = true;
+      window.__vtNative = true;
+    }
+  });
+
+  // Window bubble phase: runs strictly after all document-level click handlers (SPA navigation.js, Vue filters),
+  // so e.defaultPrevented accurately distinguishes real MPA page navigations from SPA transitions.
+  addEventListener('click', e => {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = e.target.closest('a[href]');
     if (!a || a.target || a.hasAttribute('download')) return;
@@ -209,9 +231,8 @@
     try { u = new URL(a.href, location.href); } catch { return; }
     if (u.origin !== location.origin) return;
     if (u.pathname === location.pathname && u.search === location.search) return;
-    const picked = recordOrigin({ x: e.clientX, y: e.clientY }, a, true);
-    if (!reduced()) spawnWave(picked, picked.mode, picked.edge);
-  }, true);
+    recordOrigin({ x: e.clientX, y: e.clientY }, a, true);
+  });
 
   // Clean up any leftover classes when returning via browser bfcache
   addEventListener('pageshow', e => {
@@ -223,54 +244,57 @@
     recordOrigin,
     spawnWave,
     reveal: revealMain,
-    async swap(commit, origin, back = false, startedAt = 0) {
-      // Reuse the freshly picked mode from the click handler if within 800ms, otherwise draw a fresh mode
-      let stored = null;
-      try { stored = JSON.parse(sessionStorage.getItem(VT_KEY) || 'null'); } catch {}
-      const fresh = stored && Date.now() - stored.t < 800;
-      const picked = recordOrigin(
-        origin || lastOrigin,
-        null,
-        false,
-        fresh ? stored.m : null,
-        fresh ? stored.e : null
-      );
+    async swap(commit, origin, back = false, startedAt = 0, signal = null) {
+      if (signal?.aborted) return;
+      const picked = recordOrigin(origin || lastOrigin, null, false);
       try { sessionStorage.removeItem(VT_KEY); } catch {}
       const root = document.documentElement;
       if (reduced()) {
-        commit();
+        if (!signal?.aborted) commit();
         return;
       }
       handlingSpa = true;
       root.classList.toggle('vt-back', Boolean(back));
       try {
-        // Reserve a gentle breathing window (180ms) for cached instant hops so page load & motion breathe naturally;
-        // if real network fetch already took >= 180ms, proceed immediately with zero extra wait.
+        // Reserve a gentle breathing window (120ms) for cached instant hops;
+        // if network fetch already took >= 120ms, proceed immediately, and cancel immediately if aborted.
         if (!back && startedAt) {
-          const remain = 180 - (performance.now() - startedAt);
-          if (remain > 16) await new Promise(r => setTimeout(r, remain));
+          const remain = 120 - (performance.now() - startedAt);
+          if (remain > 16) await waitAbortable(remain, signal);
         }
+        if (signal?.aborted) return;
+        document.querySelectorAll('.vt-wave-stage,.vt-top-beam').forEach(n => n.remove());
         if (typeof document.startViewTransition === 'function') {
           if (activeVT) {
             try { activeVT.skipTransition(); } catch {}
           }
+          let committed = false, commitErr = null;
           const vt = activeVT = document.startViewTransition(() => {
-            commit();
+            try {
+              committed = commit() !== false;
+              if (committed && !back) spawnWave(picked, picked.mode, picked.edge);
+            } catch (err) {
+              commitErr = err;
+              throw err;
+            }
           });
           try { await vt.updateCallbackDone; } catch {}
-          if (!back) spawnWave(picked, picked.mode, picked.edge);
-          revealMain(picked.mode, picked.edge);
-          vt.finished.finally(() => {
+          if (commitErr) throw commitErr;
+          vt.finished.catch(() => {}).finally(() => {
             if (activeVT === vt) activeVT = null;
             root.classList.remove('vt-back');
           });
         } else {
           root.classList.add('vt-fallback-out');
-          await new Promise(r => setTimeout(r, 290));
-          commit();
+          await waitAbortable(260, signal);
+          if (signal?.aborted) {
+            root.classList.remove('vt-fallback-out', 'vt-back');
+            return;
+          }
+          const committed = commit() !== false;
           root.classList.remove('vt-fallback-out', 'vt-back');
-          if (!back) spawnWave(picked, picked.mode, picked.edge);
-          revealMain(picked.mode, picked.edge);
+          if (committed && !back) spawnWave(picked, picked.mode, picked.edge);
+          if (committed) revealMain(picked.mode, picked.edge);
         }
       } finally {
         handlingSpa = false;
@@ -283,12 +307,15 @@
         stored = JSON.parse(sessionStorage.getItem(VT_KEY) || 'null');
         sessionStorage.removeItem(VT_KEY);
       } catch {}
+      // Check after pagereveal (guaranteed before rAF) so native @view-transition never double-animates.
+      if (nativeRevealed || window.__vtNative) return;
       if (stored && Date.now() - stored.t < 8000) {
-        const picked = recordOrigin(stored, null, false, stored.m, stored.e);
-        spawnWave(picked, picked.mode, picked.edge);
-        revealMain(picked.mode, picked.edge);
-      } else {
-        revealMain('ink', 'top');
+        requestAnimationFrame(() => {
+          if (handlingSpa || reduced() || nativeRevealed || window.__vtNative) return;
+          const picked = recordOrigin(stored, null, false, stored.m, stored.e);
+          spawnWave(picked, picked.mode, picked.edge);
+          revealMain(picked.mode, picked.edge);
+        });
       }
     },
   };
