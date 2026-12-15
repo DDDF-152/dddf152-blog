@@ -5,12 +5,6 @@
 .journal-home .bar{gap:28px}
 
 /* Hero Poster Zone */
-@font-face{
-  font-family:"JetBrains Mono";
-  src:url("fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2");
-  font-weight:700;
-  font-display:swap;
-}
 .hero{position:relative}
 .hero-spine{
   position:absolute;
@@ -38,13 +32,13 @@
 .hero h1{margin:14px 0 12px}
 .archive-heading{
   margin:0 0 16px;
-  font:700 clamp(38px,5.1vw,74px)/1 "KH Interference","JetBrains Mono",Consolas,monospace;
+  font:700 clamp(38px,5.1vw,74px)/1 var(--font-brand);
   text-align:left;
   white-space:nowrap;
 }
 .hero .archive-title{
   font:inherit;
-  letter-spacing:-.045em;
+  letter-spacing:var(--brand-tracking);
   margin:0;
 }
 .hero .archive-frequency{

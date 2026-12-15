@@ -4,7 +4,16 @@
 @font-face{font-family:"Maple Mono CN";src:url("fonts/MapleMono-CN-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"DinkieBitmap 9px";src:url("fonts/DinkieBitmap-9px.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 
+@font-face{
+  font-family:"JetBrains Mono";
+  src:url("fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2");
+  font-weight:700;
+  font-display:swap;
+}
+
 :root{
+  --font-brand:"KH Interference","JetBrains Mono",Consolas,monospace;
+  --brand-tracking:-.045em;
   --bg:#f2f5fa;
   --paper:#ffffff;
   --ink:#070d1f;
@@ -109,8 +118,8 @@ header{
 .brand{gap:10px;line-height:1}
 .brand svg{width:30px;height:30px;color:var(--blue);flex:none}
 .brand-word{
-  font:700 28px/1 var(--font-display);
-  letter-spacing:.06em;
+  font:700 28px/1 var(--font-brand);
+  letter-spacing:var(--brand-tracking);
   text-transform:uppercase;
 }
 .brand-tag{
