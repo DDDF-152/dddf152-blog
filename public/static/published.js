@@ -18,15 +18,9 @@ window.blogPage(()=>{
   }
   if($('.journal-home')){
     if(query){location.replace('/archive/'+location.search);return}
-    const cat=value('cat');
-    if(['life','essay','book'].includes(cat)){
-      for(const a of all('.filters a'))a.classList.toggle('selected',new URL(a.href).searchParams.get('cat')===cat);
-      const rows=all('#articles .row');
-      for(const r of rows)r.hidden=!r.classList.contains(cat);
-      if(rows.length&&!rows.some(r=>!r.hidden))empty($('#articles'),'/#articles');
-    }
     return;
   }
+  if(location.pathname==='/archive/')return;
   if(!form)return;
   for(const input of form.querySelectorAll('[name]'))input.value=value(input.name);
   for(const key of ['group','tag']){
@@ -54,16 +48,12 @@ window.blogPage(()=>{
   const source=$('#search-index');
   if(!source)return;
   const index=JSON.parse(source.textContent);
-  const archive=location.pathname==='/archive/';
-  const grid=archive&&value('view')==='grid';
-  const container=archive?$('.timeline'):$('.flow,.masonry');
+  const container=$('.flow,.masonry');
   if(!container)return;
   const rows=all('[data-entry]');
   if(!rows.length)return;
   container.replaceChildren();
-  if(grid)container.className='tiles';
   if(value('sort')==='old')rows.reverse();
-  let year;
   for(const row of rows){
     const item=index[row.dataset.entry];
     if(value('kind')&&item.kind!==value('kind'))continue;
@@ -71,15 +61,6 @@ window.blogPage(()=>{
     if(value('date')&&item.day!==value('date'))continue;
     if(value('cat')&&item.category!==value('cat'))continue;
     if(query&&![item.title,item.body,item.summary,...item.labels].some(v=>v.toLocaleLowerCase().includes(query)))continue;
-    if(grid){
-      row.className='tile';
-      if(item.cover){
-        const image=document.createElement('img');image.src=item.cover;image.alt='';image.loading='lazy';row.prepend(image);
-      }
-      row.append(make('p',item.summary.slice(0,72)));
-    }else if(archive&&year!==item.year){
-      year=item.year;container.append(make('h2',year));
-    }
     container.append(row);
   }
   if(!container.childElementCount)empty(container,location.pathname);

@@ -18,7 +18,9 @@
     };
     fn(signal,repeat);
   }
-  window.blogPage=fn=>{mounts.push(fn);mount(fn)};
+  const online=!!document.querySelector('script[data-online]');
+  window.blogPage=fn=>{mounts.push(fn);if(!online)mount(fn)};
+  window.disposeBlog=()=>controller.abort();
   window.remountBlog=()=>{
     controller.abort();
     controller=new AbortController();
@@ -36,6 +38,7 @@ const syncTheme = () => {
     themeCard.querySelector('strong').textContent=dark?'夜间模式':'日间模式';
     themeCard.querySelector('small').textContent=dark?'切换至日间':'切换至夜间';
   }
+  if(document.querySelector('script[data-online]'))return;
   toggle.setAttribute('aria-pressed',String(root.dataset.theme === 'dark'));
   toggle.querySelector('path').setAttribute('d', root.dataset.theme==='dark'
     ? 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2'
@@ -227,6 +230,10 @@ const runThemeScan = (wasDark) => {
     mountFracture(gallery, 'linear-gradient(135deg,rgba(44,226,255,.24),rgba(13,23,43,.35),rgba(200,250,50,.18))', 'center', 'cover', patterns[pi++]);
   }
 };
+if(document.querySelector('script[data-online]')){
+  window.themeChanged=previous=>{syncTheme();runThemeScan(previous)};
+  if(themeCard)themeCard.onclick=()=>toggle.click();
+}else{
 toggle.onclick=()=>{
   const wasDark = root.dataset.theme==='dark';
   root.dataset.theme = wasDark ? 'light' : 'dark';
@@ -240,6 +247,7 @@ document.querySelector('#search').onclick=()=>{
   if(field){field.focus();field.select()}
   else document.querySelector('#find').showModal();
 };
+}
 setTimeout(()=>{if(!signal.aborted)document.querySelector('.flash')?.remove()},4500);
 const like=document.querySelector('#like');
 if(like)like.onsubmit=async e=>{

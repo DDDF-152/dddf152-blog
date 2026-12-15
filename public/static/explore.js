@@ -6,9 +6,11 @@ const store=(k,v)=>{try{localStorage.setItem('journal.'+k,JSON.stringify(v))}cat
 const load=(k,fallback)=>{try{return JSON.parse(localStorage.getItem('journal.'+k))??fallback}catch{return fallback}};
 const el=(tag,text)=>{const item=document.createElement(tag);item.textContent=text;return item};
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(!document.querySelector('script[data-online]')){
 const menu=$('#explore');
 document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.open=false},{signal});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu.open=false},{signal});
+}
 const clock=$('#clock');
 if(clock){
   const tick=()=>clock.textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});
