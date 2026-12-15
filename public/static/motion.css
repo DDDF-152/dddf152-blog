@@ -10,87 +10,54 @@
    ========================================================================== */
 
 /* 0. Cross-Document & Same-Document View Transitions (LeiBox ink-spread × distortion-waves) */
-@view-transition{
-  navigation:auto;
+/* Cross-document loads never use a second snapshot over the initial render. */
+@media(prefers-reduced-motion:no-preference){
+  html[data-vt-entry] main{animation:appear .26s ease-out}
 }
 :root{
   --vt-x:50vw;
   --vt-y:38vh;
 }
-header{
-  view-transition-name:site-header;
-}
-main{
-  view-transition-name:page-main;
-  animation:none;
-}
-#player{
-  view-transition-name:site-vinyl;
-}
-::view-transition-group(site-header),
-::view-transition-group(site-vinyl){
-  animation-duration:.48s;
-  animation-timing-function:cubic-bezier(.22,1,.36,1);
-  z-index:20;
-}
-::view-transition-group(vt-fx),
-::view-transition-group(vt-beam){
-  animation:none;
-  pointer-events:none;
-  z-index:25;
-}
-::view-transition-old(vt-fx),
-::view-transition-new(vt-fx),
-::view-transition-old(vt-beam),
-::view-transition-new(vt-beam){
-  animation:none;
-}
-::view-transition-old(root),
+/* Use one viewport-sized snapshot. Independently animating a tall main
+   element also interpolates its size and makes the page appear to jump. */
+main,main .sheet,main .slide{animation:none}
+main [data-rotated] .sheet,main [data-rotated] .slide{animation:appear .2s ease-out}
+::view-transition-group(root),::view-transition-old(root){animation:none}
+::view-transition-old(root){mix-blend-mode:normal}
 ::view-transition-new(root){
-  animation-duration:.58s;
-}
-::view-transition-old(page-main){
-  animation:vt-page-out .56s cubic-bezier(.32,0,.2,1) both;
-  transform-origin:center top;
-  z-index:1;
-}
-::view-transition-new(page-main){
-  animation:vt-ink-reveal .86s cubic-bezier(.16,1,.3,1) both;
+  mix-blend-mode:normal;
+  animation:vt-ink-reveal .48s cubic-bezier(.16,1,.3,1) both;
   z-index:2;
 }
 /* 6 Randomized LeiBox-Inspired View Transition Modes (Unhurried, Breathing Cadence) */
-html[data-vt-mode=blinds]::view-transition-new(page-main){
-  animation:vt-blinds-reveal .84s cubic-bezier(.16,1,.3,1) both;
+html[data-vt-mode=blinds]::view-transition-new(root){
+  animation:vt-blinds-reveal .48s cubic-bezier(.16,1,.3,1) both;
 }
-html[data-vt-mode=prism]::view-transition-new(page-main){
-  animation:vt-prism-reveal .86s cubic-bezier(.16,1,.3,1) both;
+html[data-vt-mode=prism]::view-transition-new(root){
+  animation:vt-prism-reveal .48s cubic-bezier(.16,1,.3,1) both;
 }
-html[data-vt-mode=iris]::view-transition-new(page-main){
-  animation:vt-iris-reveal .88s cubic-bezier(.16,1,.3,1) both;
+html[data-vt-mode=iris]::view-transition-new(root){
+  animation:vt-iris-reveal .48s cubic-bezier(.16,1,.3,1) both;
 }
-html[data-vt-mode=strata]::view-transition-new(page-main){
-  animation:vt-strata-reveal .78s cubic-bezier(.16,1,.3,1) both;
+html[data-vt-mode=strata]::view-transition-new(root){
+  animation:vt-strata-reveal .48s cubic-bezier(.16,1,.3,1) both;
 }
-html[data-vt-mode=flood][data-vt-edge=top]::view-transition-new(page-main){
-  animation:vt-flood-top .84s cubic-bezier(.16,1,.3,1) both;
+html[data-vt-mode=flood][data-vt-edge=top]::view-transition-new(root){
+  animation:vt-flood-top .48s cubic-bezier(.16,1,.3,1) both;
 }
-html[data-vt-mode=flood][data-vt-edge=bottom]::view-transition-new(page-main){
-  animation:vt-flood-bottom .84s cubic-bezier(.16,1,.3,1) both;
+html[data-vt-mode=flood][data-vt-edge=bottom]::view-transition-new(root){
+  animation:vt-flood-bottom .48s cubic-bezier(.16,1,.3,1) both;
 }
-html[data-vt-mode=flood][data-vt-edge=left]::view-transition-new(page-main){
-  animation:vt-flood-left .84s cubic-bezier(.16,1,.3,1) both;
+html[data-vt-mode=flood][data-vt-edge=left]::view-transition-new(root){
+  animation:vt-flood-left .48s cubic-bezier(.16,1,.3,1) both;
 }
-html[data-vt-mode=flood][data-vt-edge=right]::view-transition-new(page-main){
-  animation:vt-flood-right .84s cubic-bezier(.16,1,.3,1) both;
+html[data-vt-mode=flood][data-vt-edge=right]::view-transition-new(root){
+  animation:vt-flood-right .48s cubic-bezier(.16,1,.3,1) both;
 }
-html.vt-back::view-transition-new(page-main){
-  animation:vt-back-reveal .64s cubic-bezier(.16,1,.3,1) both;
+html.vt-back::view-transition-new(root){
+  animation:vt-back-reveal .48s cubic-bezier(.16,1,.3,1) both;
 }
 
-@keyframes vt-page-out{
-  from{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
-  to{opacity:0;transform:translate3d(0,-8px,0) scale(.988);filter:blur(2px)}
-}
 @keyframes vt-ink-reveal{
   0%{clip-path:circle(0% at var(--vt-x,50vw) var(--vt-y,38vh));opacity:.86;filter:saturate(1.12)}
   100%{clip-path:circle(155% at var(--vt-x,50vw) var(--vt-y,38vh));opacity:1;filter:saturate(1)}
@@ -130,216 +97,6 @@ html.vt-back::view-transition-new(page-main){
 @keyframes vt-back-reveal{
   from{opacity:0;transform:translate3d(0,10px,0) scale(.992);filter:blur(2px)}
   to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
-}
-
-/* Multi-Mode Optical Transition Overlay Stage */
-.vt-wave-stage{
-  position:fixed;
-  inset:0;
-  pointer-events:none;
-  z-index:998;
-  overflow:hidden;
-  view-transition-name:vt-fx;
-}
-/* Mode 1: Ink Wave Rings */
-.vt-wave-ring{
-  position:absolute;
-  left:var(--wx,50vw);
-  top:var(--wy,40vh);
-  width:24px;
-  height:24px;
-  margin:-12px 0 0 -12px;
-  border-radius:50%;
-  border:2px solid var(--lime);
-  box-shadow:
-    0 0 0 4px rgba(0,47,167,.34),
-    0 0 26px 8px rgba(0,47,167,.28),
-    inset 0 0 18px rgba(204,255,0,.3);
-  will-change:transform,opacity;
-  animation:vt-wave-expand 1.05s cubic-bezier(.16,1,.3,1) forwards;
-}
-.vt-wave-ring.vt-wave-echo{
-  border-width:1.5px;
-  border-color:var(--blue);
-  box-shadow:
-    0 0 0 3px rgba(204,255,0,.22),
-    0 0 22px 4px rgba(46,104,255,.26);
-  animation-duration:1.22s;
-  animation-delay:.11s;
-}
-@keyframes vt-wave-expand{
-  0%{transform:scale(.55);opacity:.9}
-  58%{opacity:.46}
-  100%{transform:scale(72);opacity:0}
-}
-
-/* Mode 2: Window-Shade Vertical Blinds */
-.vt-blinds{
-  position:absolute;
-  inset:0;
-  display:grid;
-  grid-template-columns:repeat(5,1fr);
-}
-.vt-blind{
-  background:linear-gradient(180deg,rgba(0,47,167,.24) 0%,rgba(9,15,30,.18) 85%,rgba(204,255,0,.45) 100%);
-  border-right:1px solid rgba(255,255,255,.12);
-  transform-origin:top center;
-  will-change:transform,opacity;
-  animation:vt-blind-lift .92s cubic-bezier(.16,1,.3,1) var(--d,0ms) forwards;
-}
-@keyframes vt-blind-lift{
-  0%{transform:scaleY(1);opacity:.94}
-  100%{transform:scaleY(0);opacity:0}
-}
-
-/* Mode 3: Diagonal Chromatic Prism Blade */
-.vt-prism-blade{
-  position:absolute;
-  top:-25%;
-  bottom:-25%;
-  left:-40%;
-  width:38%;
-  transform:skewX(-22deg) translateX(0);
-  background:linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(0,47,167,.36) 28%,
-    rgba(46,104,255,.28) 56%,
-    rgba(204,255,0,.68) 78%,
-    rgba(255,43,120,.26) 86%,
-    transparent 100%
-  );
-  will-change:transform,opacity;
-  animation:vt-prism-sweep 1.02s cubic-bezier(.16,1,.3,1) forwards;
-}
-@keyframes vt-prism-sweep{
-  0%{transform:skewX(-22deg) translateX(0);opacity:.94}
-  75%{opacity:.76}
-  100%{transform:skewX(-22deg) translateX(460%);opacity:0}
-}
-
-/* Mode 4: Geometric Diamond Iris Shutter */
-.vt-iris-frame{
-  position:absolute;
-  left:var(--wx,50vw);
-  top:var(--wy,45vh);
-  width:42px;
-  height:42px;
-  margin:-21px 0 0 -21px;
-  border:2px solid var(--lime);
-  box-shadow:0 0 0 3px rgba(0,47,167,.38),0 0 28px rgba(0,47,167,.32);
-  will-change:transform,opacity;
-  animation:vt-iris-pop 1.08s cubic-bezier(.16,1,.3,1) forwards;
-}
-.vt-iris-frame.vt-iris-inner{
-  border-color:var(--blue);
-  box-shadow:0 0 0 2px rgba(204,255,0,.35);
-  animation-delay:.1s;
-  animation-duration:1.24s;
-}
-@keyframes vt-iris-pop{
-  0%{transform:rotate(0deg) scale(.45);opacity:.94}
-  52%{opacity:.54}
-  100%{transform:rotate(90deg) scale(42);opacity:0}
-}
-
-/* Mode 5: Horizontal Strata Glass Bands */
-.vt-strata{
-  position:absolute;
-  inset:0;
-  display:grid;
-  grid-template-rows:repeat(4,1fr);
-}
-.vt-stratum{
-  background:linear-gradient(90deg,rgba(0,47,167,.22),rgba(0,47,167,.08) 60%,rgba(204,255,0,.34));
-  border-bottom:1px solid rgba(46,104,255,.22);
-  will-change:transform,opacity;
-  animation:vt-stratum-slide .88s cubic-bezier(.16,1,.3,1) var(--d,0ms) forwards;
-}
-.vt-stratum:nth-child(even){
-  background:linear-gradient(270deg,rgba(0,47,167,.24),rgba(0,47,167,.08) 60%,rgba(204,255,0,.34));
-  animation-name:vt-stratum-slide-rev;
-}
-@keyframes vt-stratum-slide{
-  0%{transform:translateX(0);opacity:.88}
-  100%{transform:translateX(105%);opacity:0}
-}
-@keyframes vt-stratum-slide-rev{
-  0%{transform:translateX(0);opacity:.88}
-  100%{transform:translateX(-105%);opacity:0}
-}
-
-/* Mode 6: Directional Edge Liquid Flood Wave */
-.vt-flood-edge{
-  position:absolute;
-  inset:0;
-  will-change:transform,opacity;
-}
-.vt-flood-edge[data-edge=top]{
-  background:linear-gradient(180deg,rgba(0,47,167,.3),rgba(46,104,255,.12) 70%,var(--lime) 98%,transparent);
-  transform-origin:top center;
-  animation:vt-flood-edge-y .96s cubic-bezier(.16,1,.3,1) forwards;
-}
-.vt-flood-edge[data-edge=bottom]{
-  background:linear-gradient(0deg,rgba(0,47,167,.3),rgba(46,104,255,.12) 70%,var(--lime) 98%,transparent);
-  transform-origin:bottom center;
-  animation:vt-flood-edge-y .96s cubic-bezier(.16,1,.3,1) forwards;
-}
-.vt-flood-edge[data-edge=left]{
-  background:linear-gradient(90deg,rgba(0,47,167,.3),rgba(46,104,255,.12) 70%,var(--lime) 98%,transparent);
-  transform-origin:left center;
-  animation:vt-flood-edge-x .96s cubic-bezier(.16,1,.3,1) forwards;
-}
-.vt-flood-edge[data-edge=right]{
-  background:linear-gradient(270deg,rgba(0,47,167,.3),rgba(46,104,255,.12) 70%,var(--lime) 98%,transparent);
-  transform-origin:right center;
-  animation:vt-flood-edge-x .96s cubic-bezier(.16,1,.3,1) forwards;
-}
-@keyframes vt-flood-edge-y{
-  0%{transform:scaleY(.2);opacity:.9}
-  58%{transform:scaleY(1);opacity:.4}
-  100%{transform:scaleY(1.04);opacity:0}
-}
-@keyframes vt-flood-edge-x{
-  0%{transform:scaleX(.2);opacity:.9}
-  58%{transform:scaleX(1);opacity:.4}
-  100%{transform:scaleX(1.04);opacity:0}
-}
-
-/* Top Optical Navigation Progress Beam */
-.vt-top-beam{
-  position:fixed;
-  top:0;
-  left:0;
-  right:0;
-  height:3px;
-  z-index:999;
-  pointer-events:none;
-  view-transition-name:vt-beam;
-  background:linear-gradient(90deg,transparent 0%,var(--blue) 28%,var(--lime) 72%,transparent 100%);
-  transform-origin:left center;
-  animation:vt-beam-sweep .98s cubic-bezier(.16,1,.3,1) forwards;
-}
-@keyframes vt-beam-sweep{
-  0%{transform:translateX(-100%) scaleX(.55);opacity:1}
-  72%{opacity:.95}
-  100%{transform:translateX(100%) scaleX(1.1);opacity:0}
-}
-html.page-pending body:before{
-  background:linear-gradient(90deg,var(--blue) 0%,var(--lime) 50%,var(--blue) 100%);
-  background-size:200% 100%;
-  animation:vt-pending-bar 1.35s linear infinite;
-}
-@keyframes vt-pending-bar{
-  from{background-position:100% 0}
-  to{background-position:-100% 0}
-}
-
-/* Fallback transition when browser lacks View Transitions API */
-html.vt-fallback-out main{
-  opacity:0;
-  transform:translate3d(0,-8px,0) scale(.99);
-  transition:opacity .3s ease,transform .3s ease;
 }
 
 /* 1. Fluid Spring Indicator for Header Nav & Filter Tabs */
@@ -714,8 +471,6 @@ header nav.has-fluid-pill [aria-current]:after{
   .fluid-pill{transition:none!important}
   .sail-toc,
   .nt-palette{transition:none!important}
-  .vt-wave-stage,
-  .vt-top-beam{display:none!important}
   ::view-transition-old(*),
   ::view-transition-new(*),
   ::view-transition-group(*){animation:none!important}

@@ -13,9 +13,6 @@
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   let activeVT = null;
-  let lastOrigin = null;
-  let lastPicked = { mode: 'ink', edge: 'top' };
-  let handlingSpa = false;
 
   // Shuffle-bag picker: cycles through all 6 transition modes with zero back-to-back repeats
   function pickMode() {
@@ -68,256 +65,66 @@
     return { x: Math.round(innerWidth * 0.5), y: Math.round(innerHeight * 0.36) };
   }
 
-  function recordOrigin(origin, el, persist = true, forcedMode = null, forcedEdge = null) {
-    const pt = resolveOrigin(origin, el);
-    const mode = forcedMode || pickMode();
-    const edge = forcedEdge || pickEdge(pt);
-    lastOrigin = pt;
-    lastPicked = { mode, edge };
-    const root = document.documentElement;
-    root.style.setProperty('--vt-x', pt.x + 'px');
-    root.style.setProperty('--vt-y', pt.y + 'px');
-    root.dataset.vtMode = mode;
-    root.dataset.vtEdge = edge;
-    if (persist) {
-      try { sessionStorage.setItem(VT_KEY, JSON.stringify({ x: pt.x, y: pt.y, m: mode, e: edge, t: Date.now() })); } catch {}
-    }
-    return { ...pt, mode, edge };
+  function rememberDestination(href) {
+    try { sessionStorage.setItem(VT_KEY, JSON.stringify({href,t:Date.now()})); } catch {}
   }
 
-  function spawnWave(origin, mode, edge) {
-    if (reduced()) return;
-    const pt = resolveOrigin(origin || lastOrigin);
-    const m = mode || lastPicked.mode || 'ink';
-    const e = edge || lastPicked.edge || pickEdge(pt);
-    document.querySelectorAll('.vt-wave-stage,.vt-top-beam').forEach(n => n.remove());
-
-    const stage = document.createElement('div');
-    stage.className = 'vt-wave-stage';
-    stage.setAttribute('aria-hidden', 'true');
-
-    if (m === 'blinds') {
-      const wrap = document.createElement('div');
-      wrap.className = 'vt-blinds';
-      for (let i = 0; i < 5; i++) {
-        const b = document.createElement('i');
-        b.className = 'vt-blind';
-        b.style.setProperty('--d', (i * 68) + 'ms');
-        wrap.append(b);
-      }
-      stage.append(wrap);
-    } else if (m === 'prism') {
-      const blade = document.createElement('i');
-      blade.className = 'vt-prism-blade';
-      stage.append(blade);
-    } else if (m === 'iris') {
-      const f1 = document.createElement('i');
-      f1.className = 'vt-iris-frame';
-      f1.style.setProperty('--wx', pt.x + 'px');
-      f1.style.setProperty('--wy', pt.y + 'px');
-      const f2 = document.createElement('i');
-      f2.className = 'vt-iris-frame vt-iris-inner';
-      f2.style.setProperty('--wx', pt.x + 'px');
-      f2.style.setProperty('--wy', pt.y + 'px');
-      stage.append(f1, f2);
-    } else if (m === 'strata') {
-      const wrap = document.createElement('div');
-      wrap.className = 'vt-strata';
-      for (let i = 0; i < 4; i++) {
-        const s = document.createElement('i');
-        s.className = 'vt-stratum';
-        s.style.setProperty('--d', (i * 72) + 'ms');
-        wrap.append(s);
-      }
-      stage.append(wrap);
-    } else if (m === 'flood') {
-      const f = document.createElement('i');
-      f.className = 'vt-flood-edge';
-      f.dataset.edge = e;
-      stage.append(f);
-    } else {
-      const r1 = document.createElement('i');
-      r1.className = 'vt-wave-ring';
-      r1.style.setProperty('--wx', pt.x + 'px');
-      r1.style.setProperty('--wy', pt.y + 'px');
-      const r2 = document.createElement('i');
-      r2.className = 'vt-wave-ring vt-wave-echo';
-      r2.style.setProperty('--wx', pt.x + 'px');
-      r2.style.setProperty('--wy', pt.y + 'px');
-      stage.append(r1, r2);
-    }
-
-    const beam = document.createElement('div');
-    beam.className = 'vt-top-beam';
-    beam.setAttribute('aria-hidden', 'true');
-
-    document.body.append(stage, beam);
-    setTimeout(() => { stage.remove(); beam.remove(); }, 1450);
+  function setOrigin(origin) {
+    const pt=resolveOrigin(origin);
+    root.style.setProperty('--vt-x',pt.x+'px');
+    root.style.setProperty('--vt-y',pt.y+'px');
+    root.dataset.vtMode=pickMode();
+    root.dataset.vtEdge=pickEdge(pt);
   }
 
-  function revealFrames(mode, edge, idx) {
-    if (mode === 'blinds') return [{ opacity: 0, transform: 'translate3d(0,-18px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
-    if (mode === 'prism') return [{ opacity: 0, transform: 'translate3d(-22px,6px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
-    if (mode === 'iris') return [{ opacity: 0, transform: 'scale(.968)' }, { opacity: 1, transform: 'scale(1)' }];
-    if (mode === 'strata') {
-      const dir = idx % 2 === 0 ? -20 : 20;
-      return [{ opacity: 0, transform: `translate3d(${dir}px,0,0)` }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
-    }
-    if (mode === 'flood') {
-      const map = {
-        top: 'translate3d(0,-20px,0)',
-        bottom: 'translate3d(0,20px,0)',
-        left: 'translate3d(-22px,0,0)',
-        right: 'translate3d(22px,0,0)',
-      };
-      return [{ opacity: 0, transform: map[edge] || 'translate3d(0,18px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
-    }
-    return [{ opacity: 0, transform: 'translate3d(0,18px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
-  }
-
-  function revealMain(mode, edge) {
-    if (reduced()) return;
-    const main = document.querySelector('main');
-    if (!main || typeof main.animate !== 'function') return;
-    const m = mode || lastPicked.mode || 'ink';
-    const e = edge || lastPicked.edge || 'top';
-    const targets = [
-      ...main.querySelectorAll(
-        ':scope > .hero, :scope > .dashboard > .home-pair, :scope > .dashboard > .voice-strip, :scope > .dashboard > .home-grid, :scope > .listing, :scope > .subpage > h1, :scope > .subpage > .findrow, :scope > .subpage > .timeline, :scope > .subpage > .tiles > .tile, :scope > article.panel, :scope > section.panel'
-      ),
-    ].slice(0, 6);
-    if (!targets.length) {
-      main.animate(revealFrames(m, e, 0), { duration: 600, delay: 60, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
-      return;
-    }
-    targets.forEach((el, idx) => {
-      el.animate(revealFrames(m, e, idx), {
-        duration: 640,
-        delay: 60 + idx * 75,
-        easing: 'cubic-bezier(.16,1,.3,1)',
-        fill: 'backwards',
-      });
-    });
-  }
-
-  function waitAbortable(ms, signal) {
-    if (ms <= 0 || signal?.aborted) return Promise.resolve();
-    return new Promise(resolve => {
-      const id = setTimeout(done, ms);
-      function done() {
-        clearTimeout(id);
-        signal?.removeEventListener('abort', done);
-        resolve();
-      }
-      signal?.addEventListener('abort', done, { once: true });
-    });
-  }
-
-  let nativeRevealed = Boolean(window.__vtNative);
-  addEventListener('pagereveal', e => {
-    if (e.viewTransition) {
-      nativeRevealed = true;
-      window.__vtNative = true;
-    }
-  });
-
-  // Window bubble phase: runs strictly after all document-level click handlers (SPA navigation.js, Vue filters),
-  // so e.defaultPrevented accurately distinguishes real MPA page navigations from SPA transitions.
+  // Full-document links use one entry fade, never a second view transition.
   addEventListener('click', e => {
-    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const a = e.target.closest('a[href]');
-    if (!a || a.target || a.hasAttribute('download')) return;
-    let u;
-    try { u = new URL(a.href, location.href); } catch { return; }
-    if (u.origin !== location.origin) return;
-    if (u.pathname === location.pathname && u.search === location.search) return;
-    recordOrigin({ x: e.clientX, y: e.clientY }, a, true);
+    if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+    const link=e.target.closest('a[href]');
+    if(!link||link.target||link.hasAttribute('download'))return;
+    const u=new URL(link.href,location.href);
+    if(u.origin===location.origin && (u.pathname!==location.pathname||u.search!==location.search)){
+      rememberDestination(u.href);
+    }
   });
-
-  // Clean up any leftover classes when returning via browser bfcache
-  addEventListener('pageshow', e => {
-    document.documentElement.classList.remove('vt-fallback-out', 'vt-back', 'page-pending');
-    if (e.persisted) document.querySelectorAll('.vt-wave-stage,.vt-top-beam').forEach(n => n.remove());
-  });
-
-  window.blogTransition = {
-    recordOrigin,
-    spawnWave,
-    reveal: revealMain,
-    async swap(commit, origin, back = false, startedAt = 0, signal = null) {
-      if (signal?.aborted) return;
-      const picked = recordOrigin(origin || lastOrigin, null, false);
-      try { sessionStorage.removeItem(VT_KEY); } catch {}
-      const root = document.documentElement;
-      if (reduced()) {
-        if (!signal?.aborted) commit();
+  const root=document.documentElement;
+  let fade;
+  function stop(){
+    delete root.dataset.vtEntry;
+    fade?.cancel();
+    activeVT?.skipTransition();
+    activeVT=null;
+    root.classList.remove('vt-back');
+  }
+  addEventListener('pagehide',stop);
+  window.blogTransition={
+    rememberDestination,
+    async swap(commit,origin,back,signal){
+      await Promise.resolve();
+      if(signal.aborted)return;
+      stop();
+      if(reduced()){commit();return}
+      if(!document.startViewTransition){
+        if(commit())fade=document.querySelector('main')?.animate?.(
+          [{opacity:0},{opacity:1}],{duration:220,easing:'ease-out'});
         return;
       }
-      handlingSpa = true;
-      root.classList.toggle('vt-back', Boolean(back));
-      try {
-        // Reserve a gentle breathing window (120ms) for cached instant hops;
-        // if network fetch already took >= 120ms, proceed immediately, and cancel immediately if aborted.
-        if (!back && startedAt) {
-          const remain = 120 - (performance.now() - startedAt);
-          if (remain > 16) await waitAbortable(remain, signal);
+      setOrigin(origin);
+      root.classList.toggle('vt-back',back);
+      const vt=activeVT=document.startViewTransition(()=>{
+        if(!signal.aborted)commit();
+      });
+      // Skipping an interrupted snapshot rejects ready, but must not retry navigation.
+      vt.ready.catch(()=>{});
+      const done=()=>{
+        if(activeVT===vt){
+          activeVT=null;
+          root.classList.remove('vt-back');
         }
-        if (signal?.aborted) return;
-        document.querySelectorAll('.vt-wave-stage,.vt-top-beam').forEach(n => n.remove());
-        if (typeof document.startViewTransition === 'function') {
-          if (activeVT) {
-            try { activeVT.skipTransition(); } catch {}
-          }
-          let committed = false, commitErr = null;
-          const vt = activeVT = document.startViewTransition(() => {
-            try {
-              committed = commit() !== false;
-              if (committed && !back) spawnWave(picked, picked.mode, picked.edge);
-            } catch (err) {
-              commitErr = err;
-              throw err;
-            }
-          });
-          try { await vt.updateCallbackDone; } catch {}
-          if (commitErr) throw commitErr;
-          vt.finished.catch(() => {}).finally(() => {
-            if (activeVT === vt) activeVT = null;
-            root.classList.remove('vt-back');
-          });
-        } else {
-          root.classList.add('vt-fallback-out');
-          await waitAbortable(260, signal);
-          if (signal?.aborted) {
-            root.classList.remove('vt-fallback-out', 'vt-back');
-            return;
-          }
-          const committed = commit() !== false;
-          root.classList.remove('vt-fallback-out', 'vt-back');
-          if (committed && !back) spawnWave(picked, picked.mode, picked.edge);
-          if (committed) revealMain(picked.mode, picked.edge);
-        }
-      } finally {
-        handlingSpa = false;
-      }
-    },
-    onMount() {
-      if (handlingSpa || reduced()) return;
-      let stored = null;
-      try {
-        stored = JSON.parse(sessionStorage.getItem(VT_KEY) || 'null');
-        sessionStorage.removeItem(VT_KEY);
-      } catch {}
-      // Check after pagereveal (guaranteed before rAF) so native @view-transition never double-animates.
-      if (nativeRevealed || window.__vtNative) return;
-      if (stored && Date.now() - stored.t < 8000) {
-        requestAnimationFrame(() => {
-          if (handlingSpa || reduced() || nativeRevealed || window.__vtNative) return;
-          const picked = recordOrigin(stored, null, false, stored.m, stored.e);
-          spawnWave(picked, picked.mode, picked.edge);
-          revealMain(picked.mode, picked.edge);
-        });
-      }
-    },
+      };
+      vt.finished.then(done,done);
+      await vt.updateCallbackDone;
+    }
   };
 })();
 
@@ -1072,5 +879,4 @@ window.blogPage((signal) => {
     });
   })();
 
-  window.blogTransition?.onMount();
 });

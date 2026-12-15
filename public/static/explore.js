@@ -100,6 +100,7 @@ all('.reel').forEach(box=>{
   let n=0;
   const slides=Array.from(box.querySelectorAll('.slide'));
   const step=dir=>{
+    box.dataset.rotated='';
     slides[n].hidden=true;n=(n+dir+slides.length)%slides.length;slides[n].hidden=false;
   };
   box.querySelectorAll('button').forEach(b=>b.onclick=()=>step(Number(b.dataset.step)));
@@ -114,6 +115,7 @@ all('.deck').forEach(deck=>{
   if(!dots.length)return;
   let current=0;
   function select(i){
+    deck.dataset.rotated='';
     sheets[current].hidden=true;
     dots[current].setAttribute('aria-pressed','false');
     current=(i+sheets.length)%sheets.length;
