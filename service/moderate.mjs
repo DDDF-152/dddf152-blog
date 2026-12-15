@@ -254,13 +254,13 @@ async function show(before=''){
   }catch(e){note.textContent=e.message}
 }
 auth.onsubmit=async e=>{
-  e.preventDefault();if(!desk.leave()||!soundDesk.leave())return;soundDesk.reset();session++;desk.reset();panel.hidden=true;list.replaceChildren();op.textContent='';
-  try{await overview();await Promise.all([desk.load(),soundDesk.load(),show()])}catch(error){note.textContent=error.message}
+  e.preventDefault();if(!desk.leave())return;session++;desk.reset();panel.hidden=true;list.replaceChildren();op.textContent='';
+  try{await overview();await Promise.all([desk.load(),show()])}catch(error){note.textContent=error.message}
 };
 state.onchange=()=>{if(key.value)show()};
 document.querySelector('#logout').onclick=()=>{
-  if(!desk.leave()||!soundDesk.leave())return;
-  soundDesk.reset();desk.reset();
+  if(!desk.leave())return;
+  desk.reset();
   session++;key.value='';panel.hidden=true;list.replaceChildren();next.hidden=true;
   for(const id of ['inbox','people','posts'])byId(id).replaceChildren();
   note.textContent='已退出。';
