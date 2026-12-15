@@ -76,3 +76,9 @@ article.panel{clip-path:none}.neighbors{margin:40px 0 20px;font-size:15px;justif
 #writing #editor .toastui-editor-contents input{width:auto}
 #editor select{width:auto}.dialog-help{font-size:14px;color:var(--muted)}
 .profile small{max-width:14em}.prose p:has(> img){line-height:1.6}
+
+@media(max-width:720px){
+  header nav{position:relative}
+  header #explore{position:static}
+  header .navgrid{right:0;min-width:min(235px,100%);max-width:100%}
+}
