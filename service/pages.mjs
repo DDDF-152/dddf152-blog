@@ -13,6 +13,28 @@ function reader(p){
     ID:p.id,CLASS:p.category,MINUTES:p.minutes};
   return shell.replace(/@@([A-Z]+)@@/g,(_,k)=>values[k]??'');
 }
+function about(html,posts){
+  // Keep exported entries (including chatter) alongside public D1 articles.
+  const days=new Map();
+  const result=html.replace(/<!--activity-->([\s\S]*?)<!--\/activity-->/,(_,local)=>{
+    const entries=Array.from(local.matchAll(/<a [^>]*><time>([\d.]+)<\/time>.*?<\/a>/gs),
+      ([row,day])=>({row,day}));
+    for(const post of posts){
+      const day=date(post);
+      entries.push({day,row:'<a href="/article/'+post.id+'/" class="line"><time>'+day+'</time>文章　'+esc(post.title)+'</a>'});
+    }
+    for(const {day} of entries)days.set(day,(days.get(day)||0)+1);
+    return entries.sort((a,b)=>b.day.localeCompare(a.day)).map(e=>e.row).join('');
+  });
+  const now=Date.now()+28800000;
+  const cells=Array.from({length:182},(_,i)=>{
+    const day=new Date(now-(181-i)*86400000).toISOString().slice(0,10);
+    const n=days.get(day.replaceAll('-','.'))||0;
+    return '<i class="h'+Math.min(n,4)+'" title="'+day+' · '+n+' 条"></i>';
+  });
+  return result.replace(/<div class="heat">[\s\S]*?<\/div>/,()=>'<div class="heat">'+cells.join('')+'</div>')
+    .replace(/(<a href="\/archive\/\?kind=article">文章 )(\d+)/,(_,label,n)=>label+(Number(n)+posts.length));
+}
 function home(html,posts){
   // Reuse this request's public D1 rows; searches still request a fresh full index.
   if(archiveShell&&posts.length<=30){
@@ -61,14 +83,15 @@ export async function onlinePage(request,env,url){
     const [post]=await livePosts(env.DB,Number(match[1]),true);
     return post?response(reader(post)):response('<meta charset="utf-8"><p>文章未公开或已移除。</p><a href="/archive/">返回归档</a>',404);
   }
+  const isAbout=url.pathname==='/about/';
   const isArchive=url.pathname==='/archive/';
   try{
     const [file,posts]=await Promise.all([
       env.ASSETS.fetch(new Request(url.origin+url.pathname,{method:request.method})),
       livePosts(env.DB,null,isArchive&&!!url.searchParams.get('q'))
     ]);
-    if(!posts.length||!file.ok||request.method==='HEAD')return file;
-    return response((isArchive?archive:home)(await file.text(),posts));
+    if((!isAbout&&!posts.length)||!file.ok||request.method==='HEAD')return file;
+    return response((isAbout?about:isArchive?archive:home)(await file.text(),posts));
   }catch(err){console.warn('Using static index fallback',err.name)}
   return env.ASSETS.fetch(request);
 }

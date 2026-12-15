@@ -43,7 +43,7 @@ async function handle(request,env){
   }
   if(!path.startsWith('/api/')){
     if(!['GET','HEAD'].includes(request.method))return fail('不支持的请求。',405);
-    if(path==='/'||path==='/archive/'||path.startsWith('/article/'))return onlinePage(request,env,url);
+    if(path==='/'||path==='/about/'||path==='/archive/'||path.startsWith('/article/'))return onlinePage(request,env,url);
     return serveImage(request,env);
   }
   if(path.startsWith('/api/images/')&&['GET','HEAD'].includes(request.method))
