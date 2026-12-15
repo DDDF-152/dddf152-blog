@@ -93,13 +93,18 @@ export async function uploadedImage(request,env,path,admin=false){
       (instr(html,?)>0 OR json_extract(live,'$.cover')=?) LIMIT 1`,'src="'+path+'"',path);
     if(!rows.length)return missing();
   }
+  // Revalidate publication before letting a browser reuse a content-addressed image.
+  const cache=admin?{'Cache-Control':'private, no-store'}:
+    {'Cache-Control':'private, no-cache',ETag:'"'+key+'"'};
+  if(!admin&&request.headers.get('If-None-Match')===cache.ETag)
+    return new Response(null,{status:304,headers:cache});
   const readGate=await allowR2Read(env,1);
   if(!readGate.allowed)return error(readGate.error,503);
   const obj=await env.IMAGES.get('writing/'+key);
   if(!obj)return missing();
   return new Response(request.method==='HEAD'?null:obj.body,{headers:{
     'Content-Type':mime[key.split('.').pop()],'X-Content-Type-Options':'nosniff',
-    'Content-Security-Policy':"default-src 'none'; sandbox",'Cache-Control':'private, no-store',
+    'Content-Security-Policy':"default-src 'none'; sandbox",...cache,
     'X-Image-Source':'R2','Content-Length':String(obj.size)}});
 }
 function fields(data){

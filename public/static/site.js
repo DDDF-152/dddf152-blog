@@ -1,5 +1,10 @@
 // Register page-local handlers once. Navigation keeps the audio node alive.
 (()=>{
+  // Capture the server-rendered index before any page widgets mutate it.
+  if(document.querySelector('script[data-online]')&&!location.search&&
+    (location.pathname==='/'||location.pathname==='/archive/')){
+    window.blogInitialIndex={path:location.pathname,html:document.documentElement.outerHTML};
+  }
   const mounts=[];
   let controller=new AbortController();
   function mount(fn){

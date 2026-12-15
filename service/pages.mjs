@@ -5,7 +5,7 @@ const names={essay:'长文',book:'读书',life:'随笔'};
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=p=>new Date(Date.parse(p.published)+28800000).toISOString().slice(0,10).replaceAll('-','.');
 const tags=p=>p.tags.map(t=>`<span class="tag-px">#${esc(t)}</span>`).join('');
-const cover=(p,cls)=>p.cover?`<img class="${cls}" src="${esc(p.cover)}" alt="" loading="lazy">`:'';
+const cover=(p,cls)=>p.cover?`<img class="${cls}" src="${esc(p.cover)}" alt="" loading="lazy" decoding="async" fetchpriority="low">`:'';
 const serial=i=>String(i+1).padStart(3,'0');
 function reader(p){
   const extra=p.tags.map(t=>`<a class="tag-px" href="/archive/?tag=${encodeURIComponent(t)}">#${esc(t)}</a>`).join('')+cover(p,'wide');
