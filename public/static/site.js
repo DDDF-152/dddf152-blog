@@ -227,36 +227,6 @@ toggle.onclick=()=>{
   runThemeScan(wasDark);
 };
 if(themeCard)themeCard.onclick=()=>toggle.click();
-(() => {
-  const line = document.querySelector('#song-line');
-  const nextBtn = document.querySelector('#dispatch-next');
-  const strip = document.querySelector('#line-strip');
-  if(!line || !nextBtn) return;
-  let custom = [];
-  try{
-    const raw = JSON.parse(document.querySelector('#announcements')?.textContent || '[]');
-    if(Array.isArray(raw)) custom = raw.map(s => String(s).trim()).filter(Boolean);
-  }catch{}
-  const pool = custom.length ? custom : [
-    line.dataset.default || '在读摘录 · 「记忆中的形象一旦被词语固定住，就给抹掉了。」——卡尔维诺',
-    '正在阅读 · 《看不见的城市》 · 伊塔洛·卡尔维诺 — 读书笔记整理中',
-    '思想注脚 · 秩序不是为了扼杀碎片，而是替易碎的日常保留可回溯的坐标。'
-  ];
-  let idx = 0;
-  const show = (step = 1) => {
-    if(strip?.classList.contains('on-air')) return;
-    idx = (idx + step + pool.length) % pool.length;
-    line.style.opacity = '0';
-    setTimeout(() => {
-      line.textContent = pool[idx];
-      line.style.opacity = '1';
-    }, 180);
-  };
-  nextBtn.onclick = () => show(1);
-  if(pool.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches){
-    setInterval(() => show(1), 8500);
-  }
-})();
 document.querySelector('#search').onclick=()=>{
   const field=document.querySelector('#front-search');
   if(field){field.focus();field.select()}
