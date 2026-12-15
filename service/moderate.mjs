@@ -19,24 +19,49 @@ input,textarea,select,button{font:inherit;padding:7px 12px;margin:5px 8px 5px 0;
 textarea{width:100%;height:100px}
 button{background:#1452cc;color:white;cursor:pointer}
 p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
-</style>
+</style><link rel="stylesheet" href="/static/desk.css">
 <div class="label">DDDF152　 /　 JOURNAL</div>
-<h1>站点管理</h1>
+<h1>写作与站点管理</h1>
 <form id="auth"><input type="password" placeholder="管理口令" aria-label="管理口令" required autocomplete="off">
 <select aria-label="审核状态"><option value="pending">待审核</option><option value="visible">已公开</option><option value="hidden">已隐藏</option></select>
-<button>查看</button><button type="button" id="logout" class="secondary">退出</button></form>
+<button>进入后台</button><button type="button" id="logout" class="secondary">退出</button></form>
 <small>口令只在此页面使用。公开后的回复会随评论一起显示。</small>
 <div id="panel" hidden>
+<section id="studio">
+<div class="studio-top"><div><div class="label">01 / WRITING</div><h2>我的文章</h2></div>
+<button id="compose">＋ 写文章</button></div>
+<div id="desk-list"><small id="writing-total"></small><div class="filters"><button data-scope="all" aria-pressed="true">全部</button><button data-scope="draft">草稿</button><button data-scope="live">已发布</button></div>
+<ul id="manuscripts"></ul></div>
+<section id="workspace" hidden>
+<div class="studio-top"><button class="subtle" id="back">← 文章列表</button><small id="state"></small></div>
+<input id="headline" autocomplete="off" aria-label="文章标题" maxlength="120" placeholder="写下标题">
+<div class="meta-row"><select id="genre" aria-label="分类"><option value="essay">长文</option><option value="book">读书</option><option value="life">随笔</option></select>
+<input id="keywords" autocomplete="off" placeholder="标签，用空格或逗号分隔" aria-label="标签" maxlength="180">
+<button id="cover-pick" class="secondary">上传封面</button></div>
+<div id="cover-row" hidden><img id="cover-view" alt="封面预览"><button id="clear-cover" class="subtle">移除封面</button></div>
+<input id="abstract" aria-label="摘要" autocomplete="off" maxlength="180" placeholder="摘要（留空则自动摘取正文）">
+<div class="toolbar"><button data-insert="heading">小标题</button><button data-insert="bold"><b>加粗</b></button><button data-insert="quote">引用</button><button data-insert="list">列表</button><button data-insert="link">链接</button>
+<button id="image-pick">＋ 插图</button><button id="preview-toggle" aria-pressed="false">预览</button></div>
+<input type="file" id="picture" hidden accept="image/jpeg,image/png,image/gif,image/webp">
+<textarea id="markdown" autocomplete="off" placeholder="从这里开始写作… 支持 Markdown 和粘贴图片。" aria-label="Markdown 正文" maxlength="60000"></textarea>
+<div id="proof" hidden></div>
+<div class="studio-top"><small id="count"></small><small>图片 ≤ 5 MB · 请手动保存草稿</small></div>
+<div class="paper-actions"><button id="publish">公开发布</button><button id="save" class="secondary">保存草稿</button>
+<a id="visit" target="_blank" rel="noopener" hidden>查看原文 ↗</a><button id="withdraw" class="subtle">撤回</button><button id="remove" class="subtle">删除</button></div>
+</section>
+<p id="writing-note" role="status"></p>
+</section>
+<div class="label">02 / SYSTEM</div>
 <div class="cards">
 <section><b>D1 · 文章与用户</b><strong id="articles"></strong><small id="users"></small></section>
-<section><b>R2 · 站点图片</b><strong id="images"></strong><small>已同步 / 公开图片</small></section>
+<section><b>R2 · 静态图片</b><strong id="images"></strong><small>本机导出的图片，不含在线插图</small></section>
 <section><b>KV · 文章缓存</b><strong id="cache"></strong><small>公开文章 · 15 分钟</small></section>
 <section><b>Queues · 通知</b><strong id="queue"></strong><small id="queued"></small></section>
 </div>
-<button id="sync">同步文章和图片</button><button id="refresh" class="secondary">刷新状态</button>
+<button id="sync">同步静态文章和图片</button><button id="refresh" class="secondary">刷新状态</button>
 <small id="mode"></small><p id="op" role="status"></p>
 <details open><summary>站内通知</summary><ul id="inbox"></ul><button id="read" class="secondary">全部标为已读</button></details>
-<details><summary>最近发布的文章</summary><ul id="posts"></ul></details>
+<details><summary>本机导出的静态文章</summary><ul id="posts"></ul></details>
 <details><summary>最近互动的读者</summary><ul id="people"></ul></details>
 <h2>评论与留言审核</h2>
 </div>
@@ -71,7 +96,7 @@ async function overview(){
   panel.hidden=false;
   byId('mode').textContent=s.local?'本机模拟 · 未连接云端':'Cloudflare';
   byId('articles').textContent=s.published+' / '+s.total;
-  byId('users').textContent='已同步文章 · '+s.readers+' 位互动读者';
+  byId('users').textContent='静态文章 · '+s.readers+' 位互动读者';
   byId('images').textContent=s.r2?s.stored+' / '+s.images:'未绑定';
   byId('queue').textContent=s.queue?s.unread+' 未读':'未绑定';
   byId('queued').textContent=s.queued+' 条等待投递';
@@ -126,13 +151,15 @@ async function show(before=''){
   }catch(e){note.textContent=e.message}
 }
 auth.onsubmit=async e=>{
-  e.preventDefault();session++;panel.hidden=true;list.replaceChildren();op.textContent='';
-  try{await overview();await show()}catch(error){note.textContent=error.message}
+  e.preventDefault();if(!desk.leave())return;session++;desk.reset();panel.hidden=true;list.replaceChildren();op.textContent='';
+  try{await overview();await Promise.all([desk.load(),show()])}catch(error){note.textContent=error.message}
 };
 state.onchange=()=>{if(key.value)show()};
 document.querySelector('#logout').onclick=()=>{
+  if(!desk.leave())return;
+  desk.reset();
   session++;key.value='';panel.hidden=true;list.replaceChildren();next.hidden=true;
   for(const id of ['inbox','people','posts'])byId(id).replaceChildren();
   note.textContent='已退出。';
 };
-</script></html>`;
+</script><script src="/static/desk.js"></script></html>`;

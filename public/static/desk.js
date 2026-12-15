@@ -1,0 +1,173 @@
+// Uses the management page's in-memory authorization. Never store the key or drafts in Web Storage.
+const desk=(()=>{
+  const $=byId;
+  const title=$('headline'),body=$('markdown'),category=$('genre'),tags=$('keywords'),summary=$('abstract');
+  const proof=$('proof'),status=$('writing-note'),work=$('workspace'),picker=$('picture');
+  let current={},cover='',items=[],scope='all',dirty=false,busy=false,coverUpload=false,generation=0;
+  const objects=new Map();
+  const api=(data,path='')=>call(path,data,'/api/studio');
+  function feedback(message,bad=false){
+    status.textContent=message;status.classList.toggle('error',bad);
+  }
+  function leave(){
+    if(busy){feedback('正在处理中，请稍等。');return false}
+    return !dirty||confirm('还有未保存的修改。要放弃这些修改吗？');
+  }
+  function release(){
+    generation++;
+    for(const url of objects.values())URL.revokeObjectURL(url);
+    objects.clear();proof.replaceChildren();$('cover-view').removeAttribute('src');
+  }
+  function reset(){
+    release();items=[];current={};cover='';dirty=false;busy=false;
+    for(const input of [title,body,tags,summary,picker])input.value='';
+    $('manuscripts').replaceChildren();work.hidden=true;$('desk-list').hidden=false;
+    $('compose').hidden=false;feedback('');
+  }
+  const label=p=>p.published?(p.modified?'已发布 · 有修改稿':'已发布'):'草稿';
+  function renderList(){
+    const ul=$('manuscripts');ul.replaceChildren();
+    const visible=items.filter(p=>scope==='all'||(scope==='live'?p.published:!p.published||p.modified));
+    for(const p of visible){
+      const row=el('li',''),open=el('button',p.title||'未命名草稿');
+      open.className='open-post';open.onclick=()=>task(async()=>{edit(await api(undefined,'?id='+p.id))});
+      const badge=el('span',label(p));badge.className=p.published?'live':'draft';
+      row.append(badge,open,el('time',new Date(p.updated).toLocaleDateString('zh-CN')));
+      ul.append(row);
+    }
+    $('writing-total').textContent=items.filter(p=>p.published).length+' 篇已发布 · '+items.filter(p=>p.modified).length+' 篇草稿';
+    if(!visible.length)ul.append(el('li',scope==='all'?'还没有在线文章。点击「＋ 写文章」开始创作。':'此分类下暂无文章。'));
+  }
+  async function load(){
+    try{items=(await api()).items;renderList()}catch(e){feedback('文章列表加载失败。'+e.message,true)}
+  }
+  for(const b of document.querySelectorAll('[data-scope]'))b.onclick=()=>{
+    scope=b.dataset.scope;
+    for(const other of document.querySelectorAll('[data-scope]'))other.setAttribute('aria-pressed',String(other===b));
+    renderList();
+  };
+  async function task(fn){
+    if(busy)return;
+    busy=true;work.inert=true;$('desk-list').inert=true;$('compose').disabled=true;
+    feedback('正在处理…');
+    try{await fn();if(status.textContent==='正在处理…')feedback('')}
+    catch(e){feedback(e.message||'操作未完成，请重试。',true)}
+    finally{busy=false;work.inert=false;$('desk-list').inert=false;$('compose').disabled=false}
+  }
+  function count(){
+    $('count').textContent=body.value.length.toLocaleString()+' / 60,000 字'+(dirty?' · 未保存':'');
+  }
+  function change(){dirty=true;count();feedback('')}
+  for(const input of [title,body,tags,summary,category])input.oninput=change;
+  window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue=''}});
+  async function media(url){
+    if(objects.has(url))return objects.get(url);
+    const gen=generation;
+    const r=await fetch('/api/studio/image?path='+encodeURIComponent(url),
+      {headers:{Authorization:'Bearer '+key.value.trim()},cache:'no-store'});
+    if(!r.ok)throw Error('图片读取失败。');
+    const blob=await r.blob();
+    if(gen!==generation)throw Error('已关闭预览。');
+    if(!objects.has(url))objects.set(url,URL.createObjectURL(blob));
+    return objects.get(url);
+  }
+  function drawCover(){
+    $('cover-row').hidden=!cover;
+    $('cover-pick').textContent=cover?'更换封面':'上传封面';
+    const src=cover;
+    $('cover-view').removeAttribute('src');
+    if(src)media(src).then(url=>{if(src===cover)$('cover-view').src=url}).catch(()=>{});
+  }
+  function preview(on){
+    proof.hidden=!on;body.hidden=on;
+    $('preview-toggle').setAttribute('aria-pressed',String(on));
+    $('preview-toggle').textContent=on?'返回编辑':'预览';
+  }
+  function update(p){
+    current=p;dirty=false;count();
+    $('state').textContent=p.id?label(p)+' · '+new Date(p.updated).toLocaleString('zh-CN'):'新文章';
+    $('remove').hidden=!p.id;$('withdraw').hidden=$('visit').hidden=!p.published;
+    $('publish').textContent=p.published?'发布更新':'公开发布';
+    if(p.published)$('visit').href='/article/'+p.id+'/';
+    else $('visit').removeAttribute('href');
+  }
+  function edit(p={}){
+    release();feedback('');preview(false);$('desk-list').hidden=true;
+    work.hidden=false;$('compose').hidden=true;
+    title.value=p.title||'';body.value=p.body||'';summary.value=p.summary||'';
+    tags.value=p.tags||'';category.value=p.category||'essay';cover=p.cover||'';
+    drawCover();update(p);$('studio').scrollIntoView({block:'start'});
+  }
+  $('compose').onclick=()=>{edit();title.focus()};
+  $('back').onclick=()=>{if(leave()){reset();load()}};
+  function save(action){
+    if(action==='delete'&&!confirm('确定删除「'+(current.title||'未命名草稿')+'」及其修改稿？删除后无法在后台恢复。'))return;
+    if(action==='withdraw'&&(dirty||!confirm('撤回后读者无法访问文章，当前保存的稿件会保留。继续吗？'))){
+      if(dirty)feedback('请先保存修改稿，再撤回文章。',true);
+      return;
+    }
+    task(async()=>{
+      const p=await api({action,id:current.id||0,version:current.version||0,title:title.value,
+        body:body.value,category:category.value,tags:tags.value,summary:summary.value,cover});
+      if(p.deleted){reset();feedback('文章已删除。');await load();return}
+      update(p);
+      feedback(action==='publish'?'已发布。点击「查看原文」即可阅读。':action==='withdraw'?'已撤回并保留草稿。':
+        p.published?'已保存修改稿，读者仍看到上次发布的版本。':'草稿已保存，仅管理员可见。');
+    });
+  }
+  $('save').onclick=()=>save('draft');$('publish').onclick=()=>save('publish');
+  $('withdraw').onclick=()=>save('withdraw');$('remove').onclick=()=>save('delete');
+  document.addEventListener('keydown',e=>{
+    if(!panel.hidden&&!work.hidden&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
+      e.preventDefault();save('draft');
+    }
+  });
+  $('preview-toggle').onclick=()=>{
+    if(!proof.hidden){preview(false);body.focus();return}
+    task(async()=>{
+      const {html}=await api({action:'preview',body:body.value});
+      const template=document.createElement('template');
+      template.innerHTML=html;
+      for(const link of template.content.querySelectorAll('a')){link.target='_blank';link.rel='noopener noreferrer'}
+      await Promise.all([...template.content.querySelectorAll('img')].map(async img=>{
+        const src=img.getAttribute('src');
+        if(src.startsWith('/api/images/'))img.src=await media(src);
+        else img.replaceWith(el('small','外部图片 · '+img.alt));
+      }));
+      proof.replaceChildren(el('h2',title.value||'未命名'),template.content);
+      preview(true);
+    });
+  };
+  function insert(text){
+    preview(false);
+    body.setRangeText(text,body.selectionStart,body.selectionEnd,'end');body.focus();change();
+  }
+  for(const b of document.querySelectorAll('[data-insert]'))b.onclick=()=>{
+    const selected=body.value.slice(body.selectionStart,body.selectionEnd);
+    const line=body.selectionStart&&body.value[body.selectionStart-1]!=='\n'?'\n':'';
+    insert({heading:line+'## '+(selected||'小标题')+'\n',bold:'**'+(selected||'重点')+'**',
+      quote:line+'> '+(selected||'引文').replaceAll('\n','\n> ')+'\n',
+      list:line+'- '+(selected||'条目').replaceAll('\n','\n- ')+'\n',
+      link:'['+(selected||'链接文字')+'](https://)'}[b.dataset.insert]);
+  };
+  function upload(file,asCover){
+    if(!file)return;
+    task(async()=>{
+      if(file.size>5*1024*1024)throw Error('请将图片压缩到 5 MB 以内。');
+      const response=await fetch('/api/studio/image',{method:'POST',
+        headers:{Authorization:'Bearer '+key.value.trim(),'Content-Type':file.type},body:file});
+      const data=await response.json();
+      if(!response.ok)throw Error(data.error||'上传失败。');
+      if(!objects.has(data.url))objects.set(data.url,URL.createObjectURL(file));
+      if(asCover){cover=data.url;drawCover();change()}
+      else insert('\n\n![插图]('+data.url+')\n\n');
+      feedback('已上传，请保存稿件。');
+    });
+  }
+  $('clear-cover').onclick=()=>{cover='';change();drawCover()};
+  $('cover-pick').onclick=()=>{coverUpload=true;picker.click()};
+  $('image-pick').onclick=()=>{coverUpload=false;picker.click()};
+  picker.onchange=()=>{upload(picker.files[0],coverUpload);picker.value=''};
+  body.onpaste=e=>{const file=e.clipboardData?.files[0];if(file?.type.startsWith('image/')){e.preventDefault();upload(file,false)}};
+  return {reset,leave,load};
+})();

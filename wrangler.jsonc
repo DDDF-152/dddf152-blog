@@ -1,11 +1,11 @@
 {
-  "name": "dddf152-journal",
+  "name": "dddf152-blog",
   "main": "service/worker.mjs",
   "compatibility_date": "2026-01-01",
   "assets": {
     "binding": "ASSETS",
     "directory": "./public",
-    "run_worker_first": ["/api/*", "/media/*", "/static/day.jpg", "/static/night.jpg"]
+    "run_worker_first": ["/", "/archive/", "/article/*", "/api/*", "/media/*", "/static/day.jpg", "/static/night.jpg"]
   },
   "d1_databases": [{
     "binding": "DB",

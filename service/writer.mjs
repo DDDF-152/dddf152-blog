@@ -1,0 +1,168 @@
+import MarkdownIt from './markdown.mjs';
+import catalog from './catalog.mjs';
+
+// Online IDs have a separate range so future Django exports cannot overwrite them.
+export const OFFSET = 1000000000000;
+export const onlineId = n => Number.isSafeInteger(n) && n > OFFSET;
+const md = new MarkdownIt({html:false, breaks:true, linkify:false});
+const imagePath = /^\/api\/images\/([a-f0-9]{64}\.(?:png|jpg|gif|webp))$/;
+const imageRule = md.renderer.rules.image;
+md.renderer.rules.image = (tokens,i,...args) => {
+  const src=tokens[i].attrGet('src')||'';
+  if(!imagePath.test(src) && !/^https:\/\//i.test(src))return md.utils.escapeHtml(tokens[i].content);
+  return imageRule(tokens,i,...args);
+};
+const schema = `CREATE TABLE IF NOT EXISTS online_posts (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ version INTEGER NOT NULL, updated TEXT NOT NULL, draft TEXT NOT NULL,
+ published TEXT, live TEXT, html TEXT, live_version INTEGER
+)`;
+const categories = new Set(['essay','book','life']);
+export const author = catalog.author || 'DDDF152';
+const maxBytes=5*1024*1024;
+const mime={png:'image/png',jpg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
+const error=(message,status=400)=>Response.json({error:message},{status,headers:{'Cache-Control':'no-store'}});
+const json=value=>Response.json(value,{headers:{'Cache-Control':'no-store'}});
+const missing=()=>error('文章不存在。',404);
+const conflict=()=>error('文章已有新版本或已被删除。请先复制未保存的文字，再重新打开文章。',409);
+
+async function readPublished(db,query,...args){
+  try{
+    const stmt=db.prepare(query);
+    return (await (args.length?stmt.bind(...args):stmt).all()).results;
+  }
+  catch(e){if(/no such table: (?:main\.)?online_posts/i.test(e.message))return [];throw e}
+}
+export async function livePosts(db,id=null,full=false){
+  const sql='SELECT id,live,published'+(full?',html':'')+' FROM online_posts WHERE live IS NOT NULL '+
+    (id===null?'ORDER BY published DESC,id DESC':'AND id=?');
+  const rows=await readPublished(db,sql,...(id===null?[]:[id-OFFSET]));
+  return rows.map(row=>({...JSON.parse(row.live),id:row.id+OFFSET,author,kind:'article',published:row.published,
+    ...(full?{body:row.html}:{})}));
+}
+export async function hasLive(db,id){
+  return onlineId(id) && (await readPublished(db,'SELECT id FROM online_posts WHERE id=? AND live IS NOT NULL',id-OFFSET)).length===1;
+}
+export async function combinedArticles(env,id,staticArticles){
+  if(onlineId(id)){
+    const items=await livePosts(env.DB,id,true);
+    return items.length?json({items}):missing();
+  }
+  const base=await staticArticles(env,id);
+  if(id!==null)return base;
+  const posts=await livePosts(env.DB);
+  if(!posts.length)return base;
+  const other=base.ok?(await base.json()).items:[];
+  return json({items:[...posts,...other].sort((a,b)=>Date.parse(b.published)-Date.parse(a.published))});
+}
+export async function uploadImage(req,env){
+  if(!req.body||Number(req.headers.get('Content-Length'))>maxBytes)return error('请上传 5 MB 以内的图片。',413);
+  const reader=req.body.getReader(),chunks=[];
+  let length=0;
+  for(;;){
+    const {done,value}=await reader.read();
+    if(done)break;
+    length+=value.byteLength;
+    if(length>maxBytes){await reader.cancel();return error('请上传 5 MB 以内的图片。',413)}
+    chunks.push(value);
+  }
+  if(length<12)return error('图片未完整上传。');
+  const bytes=new Uint8Array(length);
+  let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
+  const starts=(...sig)=>sig.every((b,i)=>bytes[i]===b);
+  const ext=starts(137,80,78,71,13,10,26,10)?'png':starts(255,216,255)?'jpg':
+    starts(71,73,70,56)&&(bytes[4]===55||bytes[4]===57)&&bytes[5]===97?'gif':
+    starts(82,73,70,70)&&[87,69,66,80].every((b,i)=>bytes[i+8]===b)?'webp':'';
+  if(!ext||mime[ext]!==req.headers.get('Content-Type'))return error('支持 JPG、PNG、GIF 或 WebP 图片。',415);
+  const hash=await crypto.subtle.digest('SHA-256',bytes);
+  const key=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')+'.'+ext;
+  await env.IMAGES.put('writing/'+key,bytes,{httpMetadata:{contentType:mime[ext]}});
+  return json({url:'/api/images/'+key});
+}
+export async function uploadedImage(request,env,path,admin=false){
+  const key=imagePath.exec(path)?.[1];
+  if(!key)return missing();
+  if(!admin){
+    const rows=await readPublished(env.DB,`SELECT id FROM online_posts WHERE live IS NOT NULL AND
+      (instr(html,?)>0 OR json_extract(live,'$.cover')=?) LIMIT 1`,'src="'+path+'"',path);
+    if(!rows.length)return missing();
+  }
+  const obj=await env.IMAGES.get('writing/'+key);
+  if(!obj)return missing();
+  return new Response(request.method==='HEAD'?null:obj.body,{headers:{
+    'Content-Type':mime[key.split('.').pop()],'X-Content-Type-Options':'nosniff',
+    'Content-Security-Policy':"default-src 'none'; sandbox",'Cache-Control':'private, no-store',
+    'X-Image-Source':'R2','Content-Length':String(obj.size)}});
+}
+function fields(data){
+  const {title,body,category,summary='',tags='',cover=''}=data;
+  if(![title,body,summary,tags,cover].every(v=>typeof v==='string')||!categories.has(category)||
+      title.length>120||summary.length>180||tags.length>180||body.length>60000||
+      (cover&&!imagePath.test(cover)))return null;
+  return {title:title.trim(),body,category,summary:summary.trim(),tags,cover};
+}
+function unpack(row){
+  return {...JSON.parse(row.draft),id:row.id+OFFSET,version:row.version,published:row.published,
+    modified:row.live_version!==row.version,updated:row.updated};
+}
+export async function studio(env,url,post,data){
+  const db=env.DB;
+  if(post && data.action==='preview'){
+    if(typeof data.body!=='string'||data.body.length>60000)return error('正文最多 60000 字。');
+    return json({html:md.render(data.body)});
+  }
+  // First authenticated visit upgrades existing installations without a manual migration.
+  if((!post&&!url.searchParams.has('id'))||(post&&data.id===0))await db.prepare(schema).run();
+  const id=post?data.id:Number(url.searchParams.get('id'));
+  if(!post && !url.searchParams.has('id')){
+    const rows=await db.prepare(`SELECT id,version,updated,published,live_version,
+      json_extract(draft,'$.title') title FROM online_posts ORDER BY updated DESC,id DESC`).all();
+    return json({items:rows.results.map(r=>({...r,id:r.id+OFFSET,modified:r.live_version!==r.version}))});
+  }
+  if(!post){
+    if(!onlineId(id))return missing();
+    const row=await db.prepare('SELECT * FROM online_posts WHERE id=?').bind(id-OFFSET).first();
+    return row?json(unpack(row)):missing();
+  }
+  const {action,version}=data;
+  if(!['draft','publish','withdraw','delete'].includes(action))return error('未知操作。');
+  if(!Number.isSafeInteger(version)||!(onlineId(id)&&version>0||id===0&&version===0))return error('文章版本无效。');
+  const now=new Date().toISOString();
+  if(action==='delete'||action==='withdraw'){
+    if(!id)return missing();
+    if(action==='delete'){
+      const result=await db.prepare('DELETE FROM online_posts WHERE id=? AND version=?').bind(id-OFFSET,version).run();
+      return result.meta.changes?json({deleted:true}):conflict();
+    }
+    const row=await db.prepare(`UPDATE online_posts SET published=NULL, live=NULL, html=NULL, live_version=NULL,
+      updated=?, version=version+1 WHERE id=? AND version=? RETURNING *`).bind(now,id-OFFSET,version).first();
+    return row?json(unpack(row)):conflict();
+  }
+  const draft=fields(data);
+  if(!draft)return error('请检查标题、正文长度和封面格式。');
+  if(!draft.title&&!draft.body.trim())return error('请填写标题或正文。');
+  const publish=action==='publish';
+  if(publish&&(!draft.title||!draft.body.trim()))return error('发布前请填写标题和正文。');
+  const text=JSON.stringify(draft);
+  let live=null,html=null;
+  if(publish){
+    html=md.render(draft.body);
+    if(new TextEncoder().encode(html).length>600000)return error('文章格式过于复杂，请拆成两篇。');
+    const summary=draft.summary||draft.body.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/[#>*_`\s]+/g,' ').trim().slice(0,110);
+    const tags=[...new Set(draft.tags.split(/[，,\s#]+/).filter(Boolean))];
+    live=JSON.stringify({title:draft.title,category:draft.category,summary,tags,cover:draft.cover,
+      minutes:Math.max(1,Math.ceil(draft.body.length/400))});
+  }
+  let stmt;
+  if(!id){
+    stmt=db.prepare(`INSERT INTO online_posts (version,updated,draft,published,live,html,live_version)
+      VALUES(1,?,?,?,?,?,?) RETURNING *`).bind(now,text,publish?now:null,live,html,publish?1:null);
+  }else{
+    const changes=publish?',published=COALESCE(published,?),live=?,html=?,live_version=version+1':'';
+    stmt=db.prepare('UPDATE online_posts SET version=version+1,updated=?,draft=?'+changes+
+      ' WHERE id=? AND version=? RETURNING *').bind(now,text,...(publish?[now,live,html]:[]),id-OFFSET,version);
+  }
+  const row=await stmt.first();
+  return row?json(unpack(row)):conflict();
+}

@@ -41,6 +41,11 @@ CREATE TABLE IF NOT EXISTS notices (
 );
 CREATE INDEX IF NOT EXISTS inbox ON notices(recipient,delivered,id);
 CREATE INDEX IF NOT EXISTS unsent ON notices(sent) WHERE delivered IS NULL;
+CREATE TABLE IF NOT EXISTS online_posts (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ version INTEGER NOT NULL, updated TEXT NOT NULL, draft TEXT NOT NULL,
+ published TEXT, live TEXT, html TEXT, live_version INTEGER
+);
 CREATE TRIGGER IF NOT EXISTS notify_message AFTER INSERT ON messages
 BEGIN
  INSERT INTO notices(recipient,kind,topic,message_id) VALUES('owner','message',NEW.topic,NEW.id);

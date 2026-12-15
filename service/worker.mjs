@@ -1,5 +1,7 @@
 import topics from './topics.mjs';
 import {adminPage} from './moderate.mjs';
+import {studio,uploadImage,uploadedImage,combinedArticles,hasLive} from './writer.mjs';
+import {onlinePage} from './pages.mjs';
 import {sync,articles,serveImage,flush,deliver,dashboard,userStatement} from './platform.mjs';
 
 const allowed = new Set(topics);
@@ -27,22 +29,25 @@ async function handle(request,env){
   const url=new URL(request.url), path=url.pathname, db=env.DB;
   if(!path.startsWith('/api/')){
     if(!['GET','HEAD'].includes(request.method))return fail('不支持的请求。',405);
+    if(path==='/'||path==='/archive/'||path.startsWith('/article/'))return onlinePage(request,env,url);
     return serveImage(request,env);
   }
+  if(path.startsWith('/api/images/')&&['GET','HEAD'].includes(request.method))
+    return uploadedImage(request,env,path);
   const articleRoute=/^\/api\/articles(?:\/(\d+))?$/.exec(path);
-  if(articleRoute&&request.method==='GET')return articles(env,articleRoute[1]?Number(articleRoute[1]):null);
+  if(articleRoute&&request.method==='GET')return combinedArticles(env,articleRoute[1]?Number(articleRoute[1]):null,articles);
   if(path==='/api/manage/'&&request.method==='GET'){
     return new Response(adminPage,{headers:{...headers,'Content-Type':'text/html;charset=UTF-8',
-      'Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
+      'Content-Security-Policy':"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
   if(!db||!env.ADMIN_KEY||env.ADMIN_KEY.length<32)return fail('互动服务尚未配置。',503);
-  if(!['/api/community','/api/moderate','/api/ops'].includes(path))return fail('没有这个接口。',404);
+  if(!['/api/community','/api/moderate','/api/ops','/api/studio','/api/studio/image'].includes(path))return fail('没有这个接口。',404);
   const ip=request.headers.get('CF-Connecting-IP')||'local';
   const now=Math.floor(Date.now()/1000);
   const post=request.method==='POST';
   if(!post&&request.method!=='GET')return fail('不支持的请求。',405);
   if(post && (request.headers.get('Origin')!==url.origin ||
-      request.headers.get('Content-Type')?.split(';')[0]!=='application/json'))return fail('请求来源不正确。',403);
+      (path!=='/api/studio/image'&&request.headers.get('Content-Type')?.split(';')[0]!=='application/json')))return fail('请求来源不正确。',403);
   if(path!=='/api/community'){
     const auth=request.headers.get('Authorization')||'';
     if(await digest(auth)!==await digest('Bearer '+env.ADMIN_KEY)){
@@ -50,9 +55,12 @@ async function handle(request,env){
       return fail('管理口令无效。',403);
     }
   }
+  if(path==='/api/studio/image')return post?uploadImage(request,env):
+    uploadedImage(request,env,url.searchParams.get('path')||'',true);
+  const limit=path==='/api/studio'?300000:16384;
   let data={};
   if(post){
-    if(Number(request.headers.get('Content-Length'))>16384)return fail('内容过长。',413);
+    if(Number(request.headers.get('Content-Length'))>limit)return fail('内容过长。',413);
     const reader=request.body?.getReader();
     if(!reader)return fail('缺少内容。');
     let body='',size=0;
@@ -61,12 +69,13 @@ async function handle(request,env){
       const {value,done}=await reader.read();
       if(done)break;
       size+=value.byteLength;
-      if(size>16384){await reader.cancel();return fail('内容过长。',413)}
+      if(size>limit){await reader.cancel();return fail('内容过长。',413)}
       body+=decoder.decode(value,{stream:true});
     }
     try{data=JSON.parse(body+decoder.decode())}catch{return fail('无效内容。')}
     if(!data||typeof data!=='object')return fail('无效内容。');
   }
+  if(path==='/api/studio')return studio(env,url,post,data);
   const before=Number(url.searchParams.get('before'))||Number.MAX_SAFE_INTEGER;
   if(!Number.isSafeInteger(before)||before<1)return fail('翻页参数有误。');
   if(path==='/api/ops'){
@@ -98,7 +107,7 @@ async function handle(request,env){
     return result.meta.changes?send({ok:true}):fail('找不到这条留言。',404);
   }
   const topic=url.searchParams.get('topic');
-  if(!allowed.has(topic))return fail('该页面没有开放互动。',404);
+  if(!allowed.has(topic)&&!(/^article-[1-9]\d{12}$/.test(topic)&&await hasLive(db,Number(topic.slice(8)))))return fail('该页面没有开放互动。',404);
   const article=topic.startsWith('article-');
   const token=request.headers.get('X-Reader')||'';
   const reader=/^[a-f0-9]{64}$/.test(token)?await digest(topic+':'+token):null;
