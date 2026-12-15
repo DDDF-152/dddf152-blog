@@ -24,15 +24,15 @@ all('[data-copy],[data-share]').forEach(b=>b.onclick=async()=>{
 const lab=$('#memory');
 if(lab?.closest('.lab-stage')){
   const items=all('#memory a'),modes=all('[data-mode]');
-  // Curated mineral & botanical ink pigments: [name, mid, deep, glow, textAccent]
+  // High-clarity Graphic Realism optical ink pigments: [name, mid, deep, glow, textAccent, strap, latch]
   const motifs=[
-    ['潮汐','#2d9dc2','#0b4b75','#8ee6f7','#187ea6'],
-    ['星夜','#5f70dc','#1c2a75','#bac3ff','#4b5fd1'],
-    ['林野','#469e7c','#1a5543','#a7e6c7','#2c7f61'],
-    ['回声','#c46a8f','#752e4f','#f4bfd6','#a64972'],
-    ['思辨','#cf913a','#7d4b14','#f5d593','#a86c1c'],
-    ['书页','#5182c7','#1f4482','#b5d3fa','#3062ad'],
-    ['微光','#3eae9f','#155c58','#9bf0e1','#24857a'],
+    ['潮汐','#007acc','#003785','#64dcff','#006bb8','#f2c528','#e6396e'],
+    ['星夜','#0b43d6','#001b78','#73a8ff','#0038b8','#f2c528','#e6396e'],
+    ['林野','#128f66','#064635','#7ef0bc','#0e7553','#ccff00','#002fa7'],
+    ['回声','#cf2b72','#6a0d3b','#ff94c2','#b22060','#f2c528','#00c8ff'],
+    ['思辨','#d98412','#6e3a00','#ffd36b','#ad6608','#002fa7','#e6396e'],
+    ['书页','#1f58cc','#092875','#94c3ff','#1848ad','#ccff00','#e6396e'],
+    ['微光','#0b9496','#044754','#7af2ea','#09787a','#f2c528','#002fa7'],
   ];
   const fmt=n=>n.toLocaleString('zh-CN');
   const stage=lab.closest('.lab-stage');
@@ -41,138 +41,243 @@ if(lab?.closest('.lab-stage')){
   wire.setAttribute('aria-hidden','true');wire.classList.add('lab-wire');lab.prepend(wire);
   let total=0;
 
-  // 4 hand-blown apothecary / laboratory glass silhouettes (viewBox 0 0 200 220)
-  const vesselShapes=[
-    // 0: Classic Apothecary Ink Bottle
-    {
-      path:'M85 44 V59 C85 73 56 75 56 97 V173 Q56 188 71 188 H129 Q144 188 144 173 V97 C144 75 115 73 115 59 V44 Z',
-      lip:'M81 42 Q100 39 119 42 Q121 46 118 48 Q100 46 82 48 Q79 46 81 42 Z',
-      stopper:'M88 26 Q100 23 112 26 L110 43 Q100 41 90 43 Z',
-      glint:'M66 96 C66 84 82 78 88 64 V50 M65 104 V168',
-      rim:'M135 100 V166',
-      baseY:188,minY:88,maxY:174,shadowRx:48,ticksX:131,cork:true,
-    },
-    // 1: Round Florence Alchemy Vial
-    {
-      path:'M89 38 V72 C89 83 50 93 50 135 C50 169 70 188 100 188 C130 188 150 169 150 135 C150 93 111 83 111 72 V38 Z',
-      lip:'M84 36 Q100 33 116 36 Q118 40 115 42 Q100 40 85 42 Q82 40 84 36 Z',
-      stopper:'M91 21 Q100 18 109 21 L107 37 Q100 35 93 37 Z',
-      glint:'M63 116 C59 132 61 154 74 170 M93 45 V72',
-      rim:'M138 118 C142 134 140 154 128 168',
-      baseY:188,minY:96,maxY:174,shadowRx:42,ticksX:134,cork:true,
-    },
-    // 2: Tall Museum Reagent Cylinder
-    {
-      path:'M81 44 V56 C81 67 61 68 61 84 V174 Q61 188 74 188 H126 Q139 188 139 174 V84 C139 68 119 67 119 56 V44 Z',
-      lip:'M77 42 Q100 39 123 42 Q125 46 122 48 Q100 46 78 48 Q75 46 77 42 Z',
-      stopper:'M83 25 Q100 22 117 25 L116 43 Q100 41 84 43 Z',
-      glint:'M70 86 V170 M86 50 V60',
-      rim:'M131 88 V168',
-      baseY:188,minY:82,maxY:174,shadowRx:44,ticksX:128,cork:false,
-    },
-    // 3: Organic Teardrop Decanter
-    {
-      path:'M88 40 V62 C88 83 53 102 53 145 C53 175 69 188 100 188 C131 188 147 175 147 145 C147 102 112 83 112 62 V40 Z',
-      lip:'M83 38 Q100 35 117 38 Q119 42 116 44 Q100 42 84 44 Q81 42 83 38 Z',
-      stopper:'M90 23 Q100 20 110 23 L108 39 Q100 37 92 39 Z',
-      glint:'M66 126 C62 146 65 164 78 175 M92 48 V66',
-      rim:'M135 126 C139 144 136 162 124 173',
-      baseY:188,minY:94,maxY:174,shadowRx:46,ticksX:133,cork:true,
-    },
-  ];
+  // Graphic Realism studio registration frame (perspective hairlines + 4 signature acid-lime '+' fiducials)
+  function grFrame(topY=72,botY=184,leftX=24,rightX=196){
+    const cross=(cx,cy)=>`<path d="M${cx-6} ${cy}h12M${cx} ${cy-6}v12"/>`;
+    return `<g class="lab-gr-grid" fill="none" stroke-width=".7">
+      <line x1="12" y1="172" x2="146" y2="224"/>
+      <line x1="208" y1="172" x2="74" y2="224"/>
+      <line x1="18" y1="196" x2="202" y2="196" stroke-dasharray="2 6"/>
+    </g>
+    <g class="lab-gr-cross" fill="none" stroke-width="1.35" stroke-linecap="square">
+      ${cross(leftX,topY)}${cross(rightX,topY)}${cross(leftX,botY)}${cross(rightX,botY)}
+    </g>`;
+  }
+
+  // Precision industrial polymer locking cap (modeled on the Graphic Realism Archive ink bottle)
+  function grCap(id,strap,latch,cx=110,y=30,scale=1,style=0){
+    const bodyW=style===2?40:34,rx=bodyW,ry=Math.round(bodyW*0.34);
+    const botY=y+34;
+    return `<g transform="translate(${cx} ${y}) scale(${scale}) translate(${-cx} ${-y})">
+      <ellipse cx="${cx}" cy="${botY+5}" rx="${rx-3}" ry="${ry-1}" fill="#141b29"/>
+      <path d="M${cx-rx+2} ${botY-2} V${botY+4} A${rx-2} ${ry-1} 0 0 0 ${cx+rx-2} ${botY+4} V${botY-2} Z" fill="#182133" stroke="#0c111d" stroke-width=".8"/>
+      <path d="M${cx-rx} ${y+11} V${botY} A${rx} ${ry} 0 0 0 ${cx+rx} ${botY} V${y+11} Z" fill="url(#${id}capBody)" style="stroke:var(--lab-cap-edge)" stroke-width=".9"/>
+      <ellipse cx="${cx}" cy="${y+11}" rx="${rx}" ry="${ry}" fill="url(#${id}capTop)" style="stroke:var(--lab-cap-edge)" stroke-width=".85"/>
+      <path d="M${cx-rx+6} ${y+11} A${rx-6} ${ry-3} 0 0 1 ${cx+rx-6} ${y+11}" fill="none" stroke="#c3cedf" stroke-width=".9" opacity=".8"/>
+      ${style===1
+        ? `<path d="M${cx-14} ${y+2} L${cx+14} ${y+2} L${cx+16} ${y+20} L${cx-16} ${y+20} Z" fill="#232c3d"/>
+           <rect x="${cx-6}" y="${y+18}" width="12" height="19" rx="2" fill="${strap}" stroke="#121824" stroke-width=".7"/>
+           <path d="M${cx-4} ${y+24}h8M${cx-4} ${y+28}h8M${cx-4} ${y+32}h8" stroke="#182133" stroke-width="1" opacity=".45"/>
+           <rect x="${cx-rx+7}" y="${y+20}" width="6" height="14" rx="1.5" fill="${latch}" stroke="#121824" stroke-width=".6"/>`
+        : `<path d="M${cx-20} ${y+6} L${cx-8} ${y+2} L${cx+6} ${y+8} L${cx-12} ${y+16} L${cx-26} ${y+19} L${cx-26} ${botY+4} L${cx-15} ${botY+6} L${cx-15} ${y+21} Z" fill="#222b3d"/>
+           <path d="M${cx-12} ${y+3} L${cx+16} ${y+14} L${cx+24} ${y+19} L${cx+24} ${botY+5} L${cx+13} ${botY+7} L${cx+13} ${y+22} L${cx-20} ${y+9} Z" fill="${strap}" stroke="#141b29" stroke-width=".75"/>
+           <path d="M${cx+15} ${y+26}h6M${cx+15} ${y+30}h6M${cx+15} ${y+34}h6" stroke="#141b29" stroke-width="1.05" opacity=".42"/>
+           <path d="M${cx-24} ${y+21} L${cx-17} ${y+23} V${botY+4} L${cx-24} ${botY+2} Z" fill="${latch}" stroke="#141b29" stroke-width=".65"/>`
+      }
+      <path d="M${cx-rx+3} ${y+14} Q${cx} ${y+23} ${cx+rx-3} ${y+14}" fill="none" stroke="#ffffff" stroke-width="1.1" opacity=".55"/>
+    </g>`;
+  }
+
+  // 4 Graphic Realism heavy-glass 3D vessel builders (viewBox 0 0 220 230)
+  function buildVessel(shapeType,id,rank,mid,deep,glow,strap,latch,rand){
+    const bubbles=(xMin,xMax,yTop,yBot,count)=>Array.from({length:count},(_,bi)=>{
+      const bx=(xMin+rand()*(xMax-xMin)).toFixed(1);
+      const by=(yTop+rand()*Math.max(8,yBot-yTop)).toFixed(1);
+      const br=(0.7+rand()*1.35).toFixed(1);
+      const dur=(5.6+rand()*4.2).toFixed(1),del=(-rand()*5).toFixed(1);
+      return `<circle class="lab-bubble" cx="${bx}" cy="${by}" r="${br}" fill="${bi%2?glow:'#ffffff'}" opacity="${(0.28+rand()*0.48).toFixed(2)}" style="--bd:${dur}s;--bdel:${del}s"/>`;
+    }).join('');
+
+    if(shapeType===0){
+      // 0: Isometric Heavy-Glass Ink Cube (signature Graphic Realism cube from archive-day)
+      const h=Math.round(20+rank*46);
+      const topF=172-h,topS=148-h,topB=124-h;
+      const outer='M110 66 L168 91 Q175 94 175 102 V164 Q175 171 168 175 L115 198 Q110 200 105 198 L52 175 Q45 171 45 164 V102 Q45 94 52 91 Z';
+      return `${grFrame(72,184,24,196)}
+        <ellipse class="lab-caustic-soft" cx="122" cy="197" rx="64" ry="17" fill="url(#${id}shadow)"/>
+        <ellipse class="lab-caustic" cx="110" cy="192" rx="52" ry="13" fill="url(#${id}caustic)"/>
+        <clipPath id="${id}clip"><path d="${outer}"/></clipPath>
+        <path d="${outer}" fill="url(#${id}glassBody)"/>
+        <g clip-path="url(#${id}clip)">
+          <path d="M45 154 L110 182 V202 L45 174 Z" fill="url(#${id}baseL)"/>
+          <path d="M110 182 L175 154 V174 L110 202 Z" fill="url(#${id}baseR)"/>
+          <path d="M110 122 L175 94 L110 66 L45 94 Z" fill="url(#${id}shoulder)"/>
+          <g class="lab-liq" style="--ld:${(6.4+rand()*2.4).toFixed(1)}s">
+            <path d="M57 ${topS} L110 ${topF} V175 L57 151 Z" fill="url(#${id}liqL)"/>
+            <path d="M110 ${topF} L163 ${topS} V151 L110 175 Z" fill="url(#${id}liqR)"/>
+            <path d="M84 ${topS+12} L110 ${topF+2} L136 ${topS+12} V162 L110 173 L84 162 Z" fill="${deep}" opacity=".34"/>
+            <path d="M110 ${topB} L163 ${topS} L110 ${topF} L57 ${topS} Z" fill="url(#${id}liqT)"/>
+            <path d="M57 ${topS} L110 ${topF} L163 ${topS}" fill="none" stroke="${glow}" stroke-width="1.5" opacity=".88"/>
+            <path d="M74 ${topS+4} L110 ${topF-1} L146 ${topS+4}" fill="none" stroke="#ffffff" stroke-width=".95" opacity=".45"/>
+          </g>
+          ${bubbles(66,154,topF+4,168,6+Math.round(rank*6))}
+          <path d="M46 101 L56 105 V158 L46 154 Z" fill="#ffffff" opacity=".28"/>
+          <path d="M164 105 L174 101 V154 L164 158 Z" fill="#ffffff" opacity=".18"/>
+          <path d="M56 154 L110 178 L164 154 L110 185 Z" fill="${glow}" opacity=".32"/>
+          <path d="M107 122 H113 V197 H107 Z" fill="url(#${id}ridge)"/>
+        </g>
+        <path d="M54 96 L110 120 L166 96" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity=".68"/>
+        <path d="M56 164 L110 188 L164 164" fill="none" stroke="#ffffff" stroke-width="1.35" stroke-linecap="round" opacity=".52"/>
+        <path d="M51 106 V154" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity=".72"/>
+        <path d="M169 108 V152" fill="none" stroke="${glow}" stroke-width="1.4" stroke-linecap="round" opacity=".5"/>
+        <path d="${outer}" fill="none" style="stroke:var(--lab-glass-edge)" stroke-width="1.35"/>
+        <ellipse cx="110" cy="79" rx="28" ry="10" fill="url(#${id}neck)" style="stroke:var(--lab-glass-edge)" stroke-width="1"/>
+        ${grCap(id,strap,latch,110,27,1,0)}`;
+    }
+
+    if(shapeType===1){
+      // 1: Tall Octagonal Faceted Glass Column
+      const h=Math.round(28+rank*66);
+      const topY=174-h;
+      const outer='M84 62 H136 L156 84 V178 L138 196 H82 L64 178 V84 Z';
+      const ticks=Array.from({length:6},(_,i)=>`<path d="M137 ${96+i*14}h${i%2?5:9}" style="stroke:var(--lab-tick)" stroke-width=".95"/>`).join('');
+      return `${grFrame(68,186,28,192)}
+        <ellipse class="lab-caustic-soft" cx="120" cy="197" rx="54" ry="13" fill="url(#${id}shadow)"/>
+        <ellipse class="lab-caustic" cx="110" cy="193" rx="44" ry="9" fill="url(#${id}caustic)"/>
+        <clipPath id="${id}clip"><path d="${outer}"/></clipPath>
+        <path d="${outer}" fill="url(#${id}glassBody)"/>
+        <g clip-path="url(#${id}clip)">
+          <path d="M64 176 H156 V196 H64 Z" fill="url(#${id}baseL)"/>
+          <g class="lab-liq" style="--ld:${(6+rand()*2.4).toFixed(1)}s">
+            <path d="M73 ${topY} L90 ${topY+6} V177 L73 171 Z" fill="url(#${id}liqL)"/>
+            <path d="M90 ${topY+6} H130 V177 H90 Z" fill="url(#${id}liqM)"/>
+            <path d="M130 ${topY+6} L147 ${topY} V171 L130 177 Z" fill="url(#${id}liqR)"/>
+            <ellipse cx="110" cy="${topY}" rx="37" ry="8" fill="url(#${id}liqT)"/>
+            <path d="M73 ${topY} Q110 ${topY+11} 147 ${topY}" fill="none" stroke="${glow}" stroke-width="1.5" opacity=".86"/>
+            <path d="M84 ${topY+3} Q110 ${topY+9} 136 ${topY+3}" fill="none" stroke="#ffffff" stroke-width=".95" opacity=".46"/>
+          </g>
+          ${bubbles(78,142,topY+10,170,6+Math.round(rank*6))}
+          <path d="M64 84 L84 62 V196 L64 178 Z" fill="#ffffff" opacity=".2"/>
+          <path d="M136 62 L156 84 V178 L136 196 Z" fill="#06163a" opacity=".14"/>
+          <path d="M88 64 H94 V194 H88 Z" fill="url(#${id}ridge)"/>
+          <path d="M74 176 H146 V183 H74 Z" fill="${glow}" opacity=".28"/>
+        </g>
+        <path d="M71 88 V172" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity=".76"/>
+        <path d="M89 82 V178" fill="none" stroke="#ffffff" stroke-width="1.2" opacity=".46"/>
+        <path d="M149 90 V170" fill="none" stroke="${glow}" stroke-width="1.3" stroke-linecap="round" opacity=".46"/>
+        ${ticks}
+        <path d="${outer}" fill="none" style="stroke:var(--lab-glass-edge)" stroke-width="1.35"/>
+        <rect x="84" y="54" width="52" height="10" rx="3" fill="url(#${id}neck)" style="stroke:var(--lab-glass-edge)" stroke-width="1"/>
+        ${grCap(id,strap,latch,110,19,0.94,1)}`;
+    }
+
+    if(shapeType===2){
+      // 2: Wide Architectural Reagent Inkwell Block
+      const h=Math.round(18+rank*42);
+      const topF=174-h,topS=154-h,topB=134-h;
+      const outer='M110 80 L177 104 Q184 107 184 114 V166 Q184 173 177 176 L115 198 Q110 200 105 198 L43 176 Q36 173 36 166 V114 Q36 107 43 104 Z';
+      return `${grFrame(82,186,20,200)}
+        <ellipse class="lab-caustic-soft" cx="122" cy="197" rx="70" ry="17" fill="url(#${id}shadow)"/>
+        <ellipse class="lab-caustic" cx="110" cy="193" rx="58" ry="13" fill="url(#${id}caustic)"/>
+        <clipPath id="${id}clip"><path d="${outer}"/></clipPath>
+        <path d="${outer}" fill="url(#${id}glassBody)"/>
+        <g clip-path="url(#${id}clip)">
+          <path d="M36 158 L110 184 V202 L36 176 Z" fill="url(#${id}baseL)"/>
+          <path d="M110 184 L184 158 V176 L110 202 Z" fill="url(#${id}baseR)"/>
+          <path d="M110 128 L184 104 L110 80 L36 104 Z" fill="url(#${id}shoulder)"/>
+          <g class="lab-liq" style="--ld:${(6.8+rand()*2.5).toFixed(1)}s">
+            <path d="M48 ${topS} L110 ${topF} V177 L48 155 Z" fill="url(#${id}liqL)"/>
+            <path d="M110 ${topF} L172 ${topS} V155 L110 177 Z" fill="url(#${id}liqR)"/>
+            <path d="M110 ${topB} L172 ${topS} L110 ${topF} L48 ${topS} Z" fill="url(#${id}liqT)"/>
+            <path d="M48 ${topS} L110 ${topF} L172 ${topS}" fill="none" stroke="${glow}" stroke-width="1.5" opacity=".88"/>
+            <path d="M68 ${topS+4} L110 ${topF-1} L152 ${topS+4}" fill="none" stroke="#ffffff" stroke-width=".95" opacity=".45"/>
+          </g>
+          ${bubbles(58,162,topF+3,170,6+Math.round(rank*6))}
+          <path d="M37 112 L47 116 V160 L37 156 Z" fill="#ffffff" opacity=".28"/>
+          <path d="M173 116 L183 112 V156 L173 160 Z" fill="#ffffff" opacity=".18"/>
+          <path d="M48 158 L110 180 L172 158 L110 187 Z" fill="${glow}" opacity=".32"/>
+          <path d="M107 128 H113 V198 H107 Z" fill="url(#${id}ridge)"/>
+        </g>
+        <path d="M46 108 L110 130 L174 108" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity=".68"/>
+        <path d="M48 168 L110 190 L172 168" fill="none" stroke="#ffffff" stroke-width="1.35" stroke-linecap="round" opacity=".52"/>
+        <path d="M43 118 V158" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>
+        <path d="${outer}" fill="none" style="stroke:var(--lab-glass-edge)" stroke-width="1.35"/>
+        <ellipse cx="110" cy="91" rx="31" ry="10" fill="url(#${id}neck)" style="stroke:var(--lab-glass-edge)" stroke-width="1"/>
+        ${grCap(id,strap,latch,110,39,1.02,2)}`;
+    }
+
+    // 3: Chamfered Monolith Specimen Vessel
+    const h=Math.round(26+rank*62);
+    const topY=174-h;
+    const outer='M82 64 H138 L162 90 V176 Q162 194 144 194 H76 Q58 194 58 176 V90 Z';
+    const ticks=Array.from({length:6},(_,i)=>`<path d="M144 ${98+i*14}h${i%2?5:9}" style="stroke:var(--lab-tick)" stroke-width=".95"/>`).join('');
+    return `${grFrame(70,186,26,194)}
+      <ellipse class="lab-caustic-soft" cx="120" cy="197" rx="58" ry="13" fill="url(#${id}shadow)"/>
+      <ellipse class="lab-caustic" cx="110" cy="193" rx="48" ry="9" fill="url(#${id}caustic)"/>
+      <clipPath id="${id}clip"><path d="${outer}"/></clipPath>
+      <path d="${outer}" fill="url(#${id}glassBody)"/>
+      <g clip-path="url(#${id}clip)">
+        <path d="M58 176 H162 V196 H58 Z" fill="url(#${id}baseL)"/>
+        <g class="lab-liq" style="--ld:${(6.2+rand()*2.6).toFixed(1)}s">
+          <path d="M68 ${topY} H152 V176 Q152 181 144 181 H76 Q68 181 68 176 Z" fill="url(#${id}liqM)"/>
+          <path d="M68 ${topY} H96 V181 H76 Q68 181 68 176 Z" fill="url(#${id}liqL)" opacity=".72"/>
+          <path d="M126 ${topY} H152 V176 Q152 181 144 181 H126 Z" fill="${deep}" opacity=".36"/>
+          <ellipse cx="110" cy="${topY}" rx="42" ry="8.5" fill="url(#${id}liqT)"/>
+          <path d="M68 ${topY} Q110 ${topY+11} 152 ${topY}" fill="none" stroke="${glow}" stroke-width="1.5" opacity=".88"/>
+          <path d="M82 ${topY+3} Q110 ${topY+9} 138 ${topY+3}" fill="none" stroke="#ffffff" stroke-width=".95" opacity=".46"/>
+        </g>
+        ${bubbles(74,146,topY+10,172,6+Math.round(rank*6))}
+        <path d="M58 90 L70 94 V178 L58 174 Z" fill="#ffffff" opacity=".28"/>
+        <path d="M150 94 L162 90 V174 L150 178 Z" fill="#ffffff" opacity=".16"/>
+        <path d="M72 178 H148 V184 H72 Z" fill="${glow}" opacity=".32"/>
+      </g>
+      <path d="M66 94 V172" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" opacity=".76"/>
+      <path d="M74 88 L88 70" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity=".62"/>
+      <path d="M154 96 V170" fill="none" stroke="${glow}" stroke-width="1.35" stroke-linecap="round" opacity=".46"/>
+      ${ticks}
+      <path d="${outer}" fill="none" style="stroke:var(--lab-glass-edge)" stroke-width="1.35"/>
+      <rect x="82" y="56" width="56" height="10" rx="3" fill="url(#${id}neck)" style="stroke:var(--lab-glass-edge)" stroke-width="1"/>
+      ${grCap(id,strap,latch,110,21,0.96,0)}`;
+  }
 
   const graphics=items.map((node,index)=>{
     const words=Number(node.dataset.words)||0,seed=Number(node.dataset.seed)||index+1;
     total+=words;
     const motifIndex=node.dataset.motif!==undefined&&motifs[node.dataset.motif]?Number(node.dataset.motif):Math.abs(seed)%motifs.length;
-    const [name,mid,deep,glow,accent]=motifs[motifIndex];
+    const [name,mid,deep,glow,accent,strap,latch]=motifs[motifIndex];
     const id='df'+index,rank=Math.min(1,Math.log1p(words/160)/3.8);
-    const shape=vesselShapes[Math.abs(seed+index)%vesselShapes.length];
-    const level=Math.round(shape.maxY-rank*(shape.maxY-shape.minY));
+    const shapeType=Math.abs(seed+index)%4;
     const starScale=0.72+rank*0.62;
     let x=seed||index+1;
     const rand=()=>((x=Math.imul(1664525,x)+1013904223>>>0)/4294967296);
 
-    // Suspended liquid micro-bubbles (strictly inside liquid below surface)
-    const bubbleCount=5+Math.round(rank*9);
-    const bubbles=Array.from({length:bubbleCount},(_,bi)=>{
-      const bx=68+rand()*64;
-      const by=Math.min(shape.baseY-8,level+8+rand()*Math.max(12,shape.baseY-level-16));
-      const br=(0.7+rand()*1.45).toFixed(1);
-      const op=(0.22+rand()*0.46).toFixed(2);
-      const dur=(5.5+rand()*4.5).toFixed(1);
-      const del=(-rand()*6).toFixed(1);
-      return `<circle class="lab-bubble" cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="${br}" fill="${bi%3?glow:'#ffffff'}" opacity="${op}" style="--bd:${dur}s;--bdel:${del}s"/>`;
-    }).join('');
-
-    // Ultra-delicate graduation hairlines along right glass wall
-    const ticks=Array.from({length:6},(_,i)=>{
-      const ty=96+i*14;
-      const len=i%2?5:9;
-      return `<path d="M${shape.ticksX-len} ${ty}h${len}" style="stroke:var(--lab-tick)" stroke-width=".9" stroke-linecap="round"/>`;
-    }).join('');
-
-    const bottle=`
-      <line x1="16" y1="196" x2="184" y2="196" stroke="url(#${id}shelf)" stroke-width="1"/>
-      <ellipse class="lab-caustic-soft" cx="100" cy="195" rx="${shape.shadowRx+14}" ry="8" fill="url(#${id}shadow)"/>
-      <ellipse class="lab-caustic" cx="100" cy="193" rx="${shape.shadowRx-2}" ry="5.5" fill="url(#${id}caustic)"/>
-      <clipPath id="${id}clip"><path d="${shape.path}"/></clipPath>
-      <path d="${shape.path}" fill="url(#${id}wall)"/>
-      <g clip-path="url(#${id}clip)">
-        <g class="lab-liq-back" style="--ld:${(7+rand()*3).toFixed(1)}s">
-          <path d="M22 ${level+3} Q62 ${level-4} 100 ${level+2} T178 ${level+3} V196 H22 Z" fill="${deep}" opacity=".34"/>
-        </g>
-        <g class="lab-liq" style="--ld:${(5.8+rand()*2.8).toFixed(1)}s">
-          <path d="M22 ${level} Q62 ${level+5} 100 ${level} T178 ${level} V196 H22 Z" fill="url(#${id}ink)"/>
-          <path d="M22 ${level} Q62 ${level+5} 100 ${level} T178 ${level}" fill="none" stroke="${glow}" stroke-width="1.5" opacity=".78"/>
-          <path d="M58 ${level+2} Q100 ${level+5} 142 ${level+2}" fill="none" stroke="#ffffff" stroke-width="1" opacity=".38"/>
-        </g>
-        ${bubbles}
-        <path d="M50 179 Q100 189 150 179 V192 H50 Z" fill="url(#${id}base)"/>
-        <path d="${shape.path}" fill="url(#${id}glass)"/>
-      </g>
-      <path d="${shape.glint}" fill="none" stroke="url(#${id}sheen)" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="${shape.rim}" fill="none" stroke="#ffffff" stroke-width="1.15" stroke-linecap="round" opacity=".32"/>
-      ${ticks}
-      <path d="${shape.path}" fill="none" style="stroke:var(--lab-glass-edge)" stroke-width="1.35"/>
-      <path d="${shape.stopper}" fill="url(#${id}${shape.cork?'cork':'cap'})" style="stroke:var(--lab-cap-edge)" stroke-width=".9"/>
-      <path d="${shape.lip}" fill="url(#${id}lip)" style="stroke:var(--lab-glass-edge)" stroke-width="1"/>`;
+    const bottle=buildVessel(shapeType,id,rank,mid,deep,glow,strap,latch,rand);
 
     // Natural telescopic star field & diffraction spikes
     const dust=Array.from({length:16},()=>{
-      const sx=(18+rand()*164).toFixed(1),sy=(18+rand()*172).toFixed(1);
+      const sx=(18+rand()*184).toFixed(1),sy=(18+rand()*184).toFixed(1);
       const sr=(0.35+rand()*0.95).toFixed(2),sop=(0.18+rand()*0.58).toFixed(2);
       return `<circle cx="${sx}" cy="${sy}" r="${sr}" fill="${rand()>.65?glow:'#eef6ff'}" opacity="${sop}"/>`;
     }).join('');
 
     const orbitCount=1+Math.floor(rank*2.6);
     const orbits=Array.from({length:orbitCount},(_,i)=>{
-      const a=Math.round((seed%95)+i*52-35),rx=44+i*14,ry=13+i*6;
+      const a=Math.round((seed%95)+i*52-35),rx=46+i*15,ry=14+i*6;
       const moonAngle=rand()*Math.PI*2;
-      const mx=(100+Math.cos(moonAngle)*rx).toFixed(1),my=(105+Math.sin(moonAngle)*ry).toFixed(1);
-      return `<g transform="rotate(${a} 100 105)">
-        <ellipse cx="100" cy="105" rx="${rx}" ry="${ry}" fill="none" stroke="${glow}" stroke-width=".75" opacity="${(0.36-i*0.07).toFixed(2)}"/>
+      const mx=(110+Math.cos(moonAngle)*rx).toFixed(1),my=(115+Math.sin(moonAngle)*ry).toFixed(1);
+      return `<g transform="rotate(${a} 110 115)">
+        <ellipse cx="110" cy="115" rx="${rx}" ry="${ry}" fill="none" stroke="${glow}" stroke-width=".75" opacity="${(0.36-i*0.07).toFixed(2)}"/>
         <circle cx="${mx}" cy="${my}" r="${(1.5+i*0.35).toFixed(1)}" fill="#ffffff" opacity=".88"/>
         <circle cx="${mx}" cy="${my}" r="${(4.5+i).toFixed(1)}" fill="${glow}" opacity=".22"/>
       </g>`;
     }).join('');
 
-    const spikeH=(54*starScale).toFixed(1),spikeW=(44*starScale).toFixed(1),diag=(24*starScale).toFixed(1);
+    const spikeH=(56*starScale).toFixed(1),spikeW=(46*starScale).toFixed(1),diag=(25*starScale).toFixed(1);
     const coreR=(5.5+rank*5).toFixed(1);
     const star=`
       ${dust}
-      <circle cx="100" cy="105" r="${(36+rank*34).toFixed(1)}" fill="url(#${id}nebula)"/>
-      <circle cx="100" cy="105" r="76" fill="none" stroke="${glow}" stroke-width=".6" stroke-dasharray="2 7" opacity=".2"/>
+      <circle cx="110" cy="115" r="${(38+rank*34).toFixed(1)}" fill="url(#${id}nebula)"/>
+      <circle cx="110" cy="115" r="80" fill="none" stroke="${glow}" stroke-width=".6" stroke-dasharray="2 7" opacity=".2"/>
       ${orbits}
       <g class="lab-star-core" style="--td:${(4.4+rand()*2.8).toFixed(1)}s;--tdel:${(-rand()*5).toFixed(1)}s">
-        <line x1="100" y1="${105-Number(spikeH)}" x2="100" y2="${105+Number(spikeH)}" stroke="url(#${id}spikeV)" stroke-width="1.35" stroke-linecap="round"/>
-        <line x1="${100-Number(spikeW)}" y1="105" x2="${100+Number(spikeW)}" y2="105" stroke="url(#${id}spikeH)" stroke-width="1.25" stroke-linecap="round"/>
-        <g opacity=".45" transform="rotate(45 100 105)">
-          <line x1="100" y1="${105-Number(diag)}" x2="100" y2="${105+Number(diag)}" stroke="url(#${id}spikeV)" stroke-width=".85"/>
-          <line x1="${100-Number(diag)}" y1="105" x2="${100+Number(diag)}" y2="105" stroke="url(#${id}spikeH)" stroke-width=".85"/>
+        <line x1="110" y1="${115-Number(spikeH)}" x2="110" y2="${115+Number(spikeH)}" stroke="url(#${id}spikeV)" stroke-width="1.35" stroke-linecap="round"/>
+        <line x1="${110-Number(spikeW)}" y1="115" x2="${110+Number(spikeW)}" y2="115" stroke="url(#${id}spikeH)" stroke-width="1.25" stroke-linecap="round"/>
+        <g opacity=".45" transform="rotate(45 110 115)">
+          <line x1="110" y1="${115-Number(diag)}" x2="110" y2="${115+Number(diag)}" stroke="url(#${id}spikeV)" stroke-width=".85"/>
+          <line x1="${110-Number(diag)}" y1="115" x2="${110+Number(diag)}" y2="115" stroke="url(#${id}spikeH)" stroke-width=".85"/>
         </g>
-        <circle cx="100" cy="105" r="${(Number(coreR)*2.3).toFixed(1)}" fill="url(#${id}halo)"/>
-        <circle cx="100" cy="105" r="${coreR}" fill="#ffffff"/>
+        <circle cx="110" cy="115" r="${(Number(coreR)*2.3).toFixed(1)}" fill="url(#${id}halo)"/>
+        <circle cx="110" cy="115" r="${coreR}" fill="#ffffff"/>
       </g>`;
 
     node.style.setProperty('--signal',glow);
@@ -191,63 +296,72 @@ if(lab?.closest('.lab-stage')){
     node.append(meta);
 
     const defs=`<defs>
-      <linearGradient id="${id}shelf" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" style="stop-color:var(--lab-shelf)" stop-opacity="0"/>
-        <stop offset="26%" style="stop-color:var(--lab-shelf)" stop-opacity="1"/>
-        <stop offset="74%" style="stop-color:var(--lab-shelf)" stop-opacity="1"/>
-        <stop offset="100%" style="stop-color:var(--lab-shelf)" stop-opacity="0"/>
+      <linearGradient id="${id}glassBody" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" style="stop-color:var(--lab-glass-hi)" stop-opacity=".42"/>
+        <stop offset="45%" style="stop-color:var(--lab-glass-tint)" stop-opacity=".12"/>
+        <stop offset="100%" style="stop-color:var(--lab-glass-lo)" stop-opacity=".3"/>
       </linearGradient>
-      <linearGradient id="${id}wall" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" style="stop-color:var(--lab-glass-tint)" stop-opacity=".28"/>
-        <stop offset="22%" style="stop-color:var(--lab-glass-tint)" stop-opacity=".06"/>
-        <stop offset="76%" style="stop-color:var(--lab-glass-tint)" stop-opacity=".04"/>
-        <stop offset="100%" style="stop-color:var(--lab-glass-tint)" stop-opacity=".24"/>
+      <linearGradient id="${id}shoulder" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity=".62"/>
+        <stop offset="55%" stop-color="${glow}" stop-opacity=".18"/>
+        <stop offset="100%" style="stop-color:var(--lab-glass-lo)" stop-opacity=".22"/>
       </linearGradient>
-      <linearGradient id="${id}glass" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stop-color="#ffffff" stop-opacity=".36"/>
-        <stop offset="18%" stop-color="#ffffff" stop-opacity=".04"/>
-        <stop offset="82%" stop-color="#041232" stop-opacity=".06"/>
-        <stop offset="100%" stop-color="#ffffff" stop-opacity=".26"/>
+      <linearGradient id="${id}neck" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#d8e8ff" stop-opacity=".68"/>
+        <stop offset="42%" stop-color="#ffffff" stop-opacity=".86"/>
+        <stop offset="78%" stop-color="${glow}" stop-opacity=".36"/>
+        <stop offset="100%" stop-color="#8ab0e6" stop-opacity=".55"/>
       </linearGradient>
-      <linearGradient id="${id}sheen" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#ffffff" stop-opacity=".68"/>
-        <stop offset="75%" stop-color="#ffffff" stop-opacity=".22"/>
-        <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+      <linearGradient id="${id}capBody" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#d8e0ed"/>
+        <stop offset="28%" stop-color="#fbfdff"/>
+        <stop offset="72%" stop-color="#d2dbe9"/>
+        <stop offset="100%" stop-color="#9aa7bd"/>
       </linearGradient>
-      <linearGradient id="${id}lip" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stop-color="#dcebff" stop-opacity=".55"/>
-        <stop offset="45%" stop-color="#ffffff" stop-opacity=".75"/>
-        <stop offset="100%" stop-color="#9cb9e6" stop-opacity=".42"/>
+      <linearGradient id="${id}capTop" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="65%" stop-color="#e5ecf6"/>
+        <stop offset="100%" stop-color="#c4cfe0"/>
       </linearGradient>
-      <linearGradient id="${id}cork" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stop-color="#8c6848"/>
-        <stop offset="35%" stop-color="#c9a57e"/>
-        <stop offset="75%" stop-color="#9e7855"/>
-        <stop offset="100%" stop-color="#6e4e35"/>
+      <linearGradient id="${id}liqL" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${mid}" stop-opacity=".92"/>
+        <stop offset="100%" stop-color="${deep}" stop-opacity=".97"/>
       </linearGradient>
-      <linearGradient id="${id}cap" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stop-color="#172442"/>
-        <stop offset="36%" stop-color="#455d90"/>
-        <stop offset="78%" stop-color="#1d2c4f"/>
-        <stop offset="100%" stop-color="#0d1730"/>
+      <linearGradient id="${id}liqM" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${mid}" stop-opacity=".9"/>
+        <stop offset="100%" stop-color="${deep}" stop-opacity=".96"/>
       </linearGradient>
-      <linearGradient id="${id}ink" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${glow}" stop-opacity=".86"/>
-        <stop offset="28%" stop-color="${mid}" stop-opacity=".88"/>
-        <stop offset="100%" stop-color="${deep}" stop-opacity=".95"/>
+      <linearGradient id="${id}liqR" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${deep}" stop-opacity=".88"/>
+        <stop offset="100%" stop-color="#030c29" stop-opacity=".96"/>
       </linearGradient>
-      <linearGradient id="${id}base" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#ffffff" stop-opacity=".28"/>
-        <stop offset="55%" stop-color="${deep}" stop-opacity=".22"/>
+      <linearGradient id="${id}liqT" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${glow}" stop-opacity=".95"/>
+        <stop offset="55%" stop-color="${mid}" stop-opacity=".86"/>
+        <stop offset="100%" stop-color="${deep}" stop-opacity=".9"/>
+      </linearGradient>
+      <linearGradient id="${id}baseL" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity=".56"/>
+        <stop offset="55%" stop-color="${glow}" stop-opacity=".34"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity=".42"/>
+      </linearGradient>
+      <linearGradient id="${id}baseR" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${glow}" stop-opacity=".28"/>
+        <stop offset="60%" stop-color="${mid}" stop-opacity=".26"/>
         <stop offset="100%" stop-color="#ffffff" stop-opacity=".35"/>
       </linearGradient>
+      <linearGradient id="${id}ridge" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+        <stop offset="50%" stop-color="#ffffff" stop-opacity=".58"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+      </linearGradient>
       <radialGradient id="${id}caustic">
-        <stop offset="0%" stop-color="${mid}" stop-opacity=".52"/>
-        <stop offset="65%" stop-color="${glow}" stop-opacity=".18"/>
+        <stop offset="0%" stop-color="${mid}" stop-opacity=".46"/>
+        <stop offset="65%" stop-color="${glow}" stop-opacity=".16"/>
         <stop offset="100%" stop-color="${mid}" stop-opacity="0"/>
       </radialGradient>
       <radialGradient id="${id}shadow">
-        <stop offset="0%" style="stop-color:var(--lab-shadow)" stop-opacity=".32"/>
+        <stop offset="0%" style="stop-color:var(--lab-shadow)" stop-opacity=".3"/>
         <stop offset="100%" style="stop-color:var(--lab-shadow)" stop-opacity="0"/>
       </radialGradient>
       <radialGradient id="${id}nebula">
@@ -273,17 +387,17 @@ if(lab?.closest('.lab-stage')){
         <stop offset="100%" stop-color="${glow}" stop-opacity="0"/>
       </linearGradient>
     </defs>`;
-    return mode=>{node.querySelector('i').innerHTML=`<svg viewBox="0 0 200 212" aria-hidden="true">${defs}${mode==='stars'?star:bottle}</svg>`};
+    return mode=>{node.querySelector('i').innerHTML=`<svg viewBox="0 0 220 230" aria-hidden="true">${defs}${mode==='stars'?star:bottle}</svg>`};
   });
 
   stage.querySelector('.lab-readout span').textContent=items.length+' 篇　/　'+fmt(total)+' 字';
 
-  // Graceful empty-state glass silhouette when month has no posts
+  // Graphic Realism wireframe isometric cube empty state when month has no posts
   if(!items.length){
     const empty=lab.querySelector('p');
     if(empty){
       empty.className='lab-empty';
-      empty.innerHTML='<svg viewBox="0 0 120 128" aria-hidden="true"><path d="M51 24 V34 C51 42 33 44 33 58 V104 Q33 114 43 114 H77 Q87 114 87 104 V58 C87 44 69 42 69 34 V24 Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 4"/><path d="M48 22 Q60 20 72 22" fill="none" stroke="currentColor" stroke-width="1.2"/><ellipse cx="60" cy="119" rx="28" ry="3.5" fill="currentColor" opacity=".12"/></svg><span>本月尚未封存器皿，静候新篇落纸。</span>';
+      empty.innerHTML='<svg viewBox="0 0 140 144" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.15"><path d="M70 30 L108 46 V94 L70 110 L32 94 V46 Z" stroke-dasharray="4 4"/><path d="M32 46 L70 62 L108 46 M70 62 V110" opacity=".45"/><ellipse cx="70" cy="24" rx="18" ry="6.5"/></g><g class="lab-gr-cross" fill="none" stroke-width="1.3"><path d="M16 44h8M20 40v8M116 44h8M120 40v8M16 102h8M20 98v8M116 102h8M120 98v8"/></g></svg><span>本月尚未封存标本器皿，静候新篇落纸。</span>';
     }
   }
 

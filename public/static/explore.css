@@ -67,21 +67,24 @@ article.panel{clip-path:none}.neighbors{margin:40px 0 20px;font-size:15px;justif
 .lab-switch button[aria-pressed=true]{background:var(--blue);color:#fff}
 .lab-switch button[aria-pressed=true] i{background:var(--lime);opacity:1;box-shadow:0 0 8px rgba(204,255,0,.7)}
 
-/* Atmospheric Optical Stage: Day sunlit vitrine / Night indigo cabinet / Nocturnal Star Chart */
+/* Atmospheric Optical Stage: Graphic Realism Studio Cyclorama / Night Dark-Box / Star Chart */
 .lab-stage{
-  --lab-glass-edge:rgba(28,60,122,.34);
-  --lab-glass-tint:#8fb4e8;
-  --lab-cap-edge:rgba(26,42,74,.28);
-  --lab-tick:rgba(24,56,116,.34);
-  --lab-shadow:#0c2252;
-  --lab-shelf:rgba(0,47,167,.09);
+  --lab-glass-edge:rgba(20,52,118,.42);
+  --lab-glass-hi:#ffffff;
+  --lab-glass-tint:#8fb6eb;
+  --lab-glass-lo:#5d82ba;
+  --lab-cap-edge:rgba(20,30,52,.34);
+  --lab-tick:rgba(20,52,118,.38);
+  --lab-shadow:#0b1f4a;
+  --lab-gr-line:rgba(0,47,167,.14);
+  --lab-cross:#a3d600;
   position:relative;
   isolation:isolate;
   overflow:hidden;
   background:
-    radial-gradient(ellipse 75% 55% at 18% 0%,rgba(255,255,255,.95),transparent 65%),
-    radial-gradient(ellipse 68% 58% at 88% 100%,rgba(195,217,252,.52),transparent 70%),
-    linear-gradient(170deg,#fbfdff 0%,#f0f5fd 52%,#e7effb 100%);
+    radial-gradient(ellipse 75% 55% at 18% 0%,rgba(255,255,255,.98),transparent 65%),
+    radial-gradient(ellipse 68% 58% at 88% 100%,rgba(195,217,252,.48),transparent 70%),
+    linear-gradient(170deg,#fbfdff 0%,#f1f5fc 54%,#e7eef9 100%);
   color:var(--ink);
   border:1px solid var(--line);
   border-top:2.5px solid var(--blue);
@@ -97,22 +100,25 @@ article.panel{clip-path:none}.neighbors{margin:40px 0 20px;font-size:15px;justif
   z-index:-1;
   pointer-events:none;
   background:
-    linear-gradient(90deg,rgba(0,47,167,.035) 1px,transparent 1px),
-    linear-gradient(rgba(0,47,167,.035) 1px,transparent 1px);
+    linear-gradient(90deg,rgba(0,47,167,.04) 1px,transparent 1px),
+    linear-gradient(rgba(0,47,167,.04) 1px,transparent 1px);
   background-size:48px 48px;
-  mask-image:radial-gradient(ellipse 85% 78% at 50% 48%,rgba(0,0,0,.9),rgba(0,0,0,.15));
+  mask-image:radial-gradient(ellipse 88% 82% at 50% 48%,rgba(0,0,0,.92),rgba(0,0,0,.18));
 }
 [data-theme=dark] .lab-stage{
-  --lab-glass-edge:rgba(198,225,255,.46);
-  --lab-glass-tint:#b8d8ff;
-  --lab-cap-edge:rgba(210,232,255,.28);
-  --lab-tick:rgba(190,224,255,.32);
-  --lab-shadow:#020714;
-  --lab-shelf:rgba(155,198,255,.12);
+  --lab-glass-edge:rgba(204,230,255,.52);
+  --lab-glass-hi:#dceeff;
+  --lab-glass-tint:#88b8ff;
+  --lab-glass-lo:#16377a;
+  --lab-cap-edge:rgba(200,224,255,.32);
+  --lab-tick:rgba(190,224,255,.36);
+  --lab-shadow:#020612;
+  --lab-gr-line:rgba(155,204,255,.16);
+  --lab-cross:#ccff00;
   background:
-    radial-gradient(ellipse 72% 52% at 22% 4%,rgba(46,104,255,.18),transparent 65%),
+    radial-gradient(ellipse 72% 52% at 22% 4%,rgba(46,104,255,.16),transparent 65%),
     radial-gradient(ellipse 68% 58% at 84% 96%,rgba(0,47,167,.22),transparent 70%),
-    linear-gradient(170deg,#081126 0%,#0b1734 55%,#060d1f 100%);
+    linear-gradient(170deg,#070e20 0%,#0a1530 55%,#050b1a 100%);
   color:#eaf2ff;
   border-color:#1e3361;
   border-top-color:var(--blue);
@@ -172,25 +178,26 @@ article.panel{clip-path:none}.neighbors{margin:40px 0 20px;font-size:15px;justif
 [data-theme=dark] #memory small,.lab-stage:has(.stars) #memory small{color:var(--signal)}
 [data-theme=dark] #memory .lab-dot,.lab-stage:has(.stars) #memory .lab-dot{background:var(--signal)}
 
-#memory i{display:block;width:min(100%,184px);aspect-ratio:200/212;transition:transform .52s cubic-bezier(.16,1,.3,1),filter .52s cubic-bezier(.16,1,.3,1)}
+#memory i{display:block;width:min(100%,198px);aspect-ratio:220/230;transition:transform .52s cubic-bezier(.16,1,.3,1),filter .52s cubic-bezier(.16,1,.3,1)}
 #memory i svg{font-style:normal;width:100%;height:100%;display:block;overflow:visible;animation:lab-in .55s cubic-bezier(.16,1,.3,1)}
+#memory .lab-gr-grid{stroke:var(--lab-gr-line)}
+#memory .lab-gr-cross{stroke:var(--lab-cross);opacity:.68;transition:opacity .35s,transform .42s cubic-bezier(.16,1,.3,1);transform-origin:110px 128px}
+#memory a:is(:hover,:focus-visible) .lab-gr-cross{opacity:1;transform:scale(1.04)}
 #memory a:is(:hover,:focus-visible) .lab-idx{opacity:1;color:var(--blue)}
 #memory a:is(:hover,:focus-visible) strong{color:var(--blue)}
 [data-theme=dark] #memory a:is(:hover,:focus-visible) strong,.lab-stage:has(.stars) #memory a:is(:hover,:focus-visible) strong{color:var(--lime)}
 [data-theme=dark] #memory a:is(:hover,:focus-visible) .lab-idx,.lab-stage:has(.stars) #memory a:is(:hover,:focus-visible) .lab-idx{color:var(--lime)}
-#memory.bottles a:is(:hover,:focus-visible) i{transform:translateY(-7px);filter:drop-shadow(0 14px 18px rgba(0,47,167,.14))}
-[data-theme=dark] #memory.bottles a:is(:hover,:focus-visible) i{filter:drop-shadow(0 14px 22px rgba(46,104,255,.28))}
+#memory.bottles a:is(:hover,:focus-visible) i{transform:translateY(-7px);filter:drop-shadow(0 16px 20px rgba(0,47,167,.16))}
+[data-theme=dark] #memory.bottles a:is(:hover,:focus-visible) i{filter:drop-shadow(0 16px 24px rgba(46,104,255,.3))}
 #memory.stars a:is(:hover,:focus-visible) i{transform:translateY(-4px) scale(1.06);filter:drop-shadow(0 0 18px color-mix(in srgb,var(--signal) 48%,transparent))}
 #memory a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .lab-stage:has(.stars) #memory a:focus-visible{outline-color:var(--lime)}
 
-/* Subtle organic liquid sway, micro-bubbles & celestial twinkle */
+/* Subtle optical liquid breathing, micro-bubbles & celestial twinkle */
 #memory .lab-liq{animation:lab-wave var(--ld,6.5s) ease-in-out infinite alternate}
-#memory .lab-liq-back{animation:lab-wave-rev var(--ld,8s) ease-in-out infinite alternate}
 #memory .lab-bubble{animation:lab-rise var(--bd,7s) ease-in-out var(--bdel,0s) infinite}
-#memory .lab-star-core{transform-origin:100px 105px;animation:lab-twinkle var(--td,5.4s) ease-in-out var(--tdel,0s) infinite}
-@keyframes lab-wave{from{transform:translateX(-7px)}to{transform:translateX(7px)}}
-@keyframes lab-wave-rev{from{transform:translateX(8px)}to{transform:translateX(-8px)}}
+#memory .lab-star-core{transform-origin:110px 115px;animation:lab-twinkle var(--td,5.4s) ease-in-out var(--tdel,0s) infinite}
+@keyframes lab-wave{from{transform:translateY(0)}to{transform:translateY(-2.2px)}}
 @keyframes lab-rise{0%,100%{transform:translateY(0);opacity:.3}50%{transform:translateY(-7px);opacity:.72}}
 @keyframes lab-twinkle{0%,100%{transform:scale(1);opacity:.92}50%{transform:scale(1.09);opacity:1}}
 
