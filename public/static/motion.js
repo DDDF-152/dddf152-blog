@@ -8,15 +8,16 @@
   if (window.blogTransition) return;
 
   const VT_KEY = 'journal.vt';
-  const VT_BAG_KEY = 'journal.vtBag';
-  const VT_MODES = ['ink', 'blinds', 'prism', 'iris', 'strata', 'flood'];
+  const VT_BAG_KEY = 'journal.vtBag.07';
+  const VT_MODES = ['ink','shutter','slash','dots','file','wave','scan','hinge'];
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   let activeVT = null;
 
-  // Shuffle-bag picker: cycles through all 6 transition modes with zero back-to-back repeats
+  // Shuffle-bag picker: cycles through all 8 transition modes with zero back-to-back repeats
+  let memory={bag:[],last:''};
   function pickMode() {
-    let state = { bag: [], last: '' };
+    let state=memory;
     try {
       const saved = JSON.parse(sessionStorage.getItem(VT_BAG_KEY) || 'null');
       if (saved && Array.isArray(saved.bag)) state = saved;
@@ -34,19 +35,9 @@
       }
     }
     const mode = bag.shift();
-    try { sessionStorage.setItem(VT_BAG_KEY, JSON.stringify({ bag, last: mode })); } catch {}
+    memory={bag,last:mode};
+    try { sessionStorage.setItem(VT_BAG_KEY, JSON.stringify(memory)); } catch {}
     return mode;
-  }
-
-  function pickEdge(pt) {
-    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
-    const dists = [
-      ['top', pt.y / h],
-      ['bottom', (h - pt.y) / h],
-      ['left', pt.x / w],
-      ['right', (w - pt.x) / w],
-    ].sort((a, b) => a[1] - b[1]);
-    return dists[0][0];
   }
 
   function resolveOrigin(origin, el) {
@@ -74,7 +65,8 @@
     root.style.setProperty('--vt-x',pt.x+'px');
     root.style.setProperty('--vt-y',pt.y+'px');
     root.dataset.vtMode=pickMode();
-    root.dataset.vtEdge=pickEdge(pt);
+    const radius=Math.hypot(Math.max(pt.x,innerWidth-pt.x),Math.max(pt.y,innerHeight-pt.y));
+    root.style.setProperty('--vt-r',Math.ceil(radius+16)+'px');
   }
 
   // Full-document links use one entry fade, never a second view transition.
@@ -88,6 +80,22 @@
     }
   });
   const root=document.documentElement;
+  function fallbackFrames(mode){
+    const start={
+      ink:{clipPath:'circle(0 at var(--vt-x) var(--vt-y))'},
+      shutter:{clipPath:'inset(0 0 100% 0)'},
+      slash:{clipPath:'polygon(0 0,0 0,0 100%,0 100%)'},
+      dots:{opacity:0,transform:'scale(.96)'},
+      file:{opacity:0,transform:'translateY(9vh) rotate(1deg)'},
+      wave:{clipPath:'inset(100% 0 0 0)'},
+      scan:{clipPath:'inset(50% 0)'},
+      hinge:{opacity:0,transform:'perspective(1200px) rotateY(-14deg)'}
+    }[mode];
+    const end=mode==='ink'?{clipPath:'circle(150% at var(--vt-x) var(--vt-y))'}:
+      mode==='slash'?{clipPath:'polygon(0 0,100% 0,100% 100%,0 100%)'}:
+      start.clipPath?{clipPath:'inset(0)'}:{opacity:1,transform:'none'};
+    return [start,end];
+  }
   let fade;
   function stop(){
     delete root.dataset.vtEntry;
@@ -104,12 +112,12 @@
       if(signal.aborted)return;
       stop();
       if(reduced()){commit();return}
-      if(!document.startViewTransition){
+      setOrigin(origin);
+      if(!document.startViewTransition||!window.CSS?.registerProperty){
         if(commit())fade=document.querySelector('main')?.animate?.(
-          [{opacity:0},{opacity:1}],{duration:220,easing:'ease-out'});
+          fallbackFrames(root.dataset.vtMode),{duration:390,easing:'cubic-bezier(.2,.7,.2,1)'});
         return;
       }
-      setOrigin(origin);
       root.classList.toggle('vt-back',back);
       const vt=activeVT=document.startViewTransition(()=>{
         if(!signal.aborted)commit();

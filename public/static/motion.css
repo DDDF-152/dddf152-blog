@@ -22,81 +22,154 @@
    element also interpolates its size and makes the page appear to jump. */
 main,main .sheet,main .slide{animation:none}
 main [data-rotated] .sheet,main [data-rotated] .slide{animation:appear .2s ease-out}
-::view-transition-group(root),::view-transition-old(root){animation:none}
-::view-transition-old(root){mix-blend-mode:normal}
-::view-transition-new(root){
+/* DDDF152 / 07. One timeline drives both snapshots. The exposed strip
+   between their edges is the print underneath, never a second overlay. */
+@property --df-progress{
+  syntax:"<number>";
+  inherits:true;
+  initial-value:1;
+}
+@keyframes vt-print{from{--df-progress:0}to{--df-progress:1}}
+::view-transition-group(root),
+::view-transition-old(root),::view-transition-new(root){
+  animation:none;
   mix-blend-mode:normal;
-  animation:vt-ink-reveal .48s cubic-bezier(.16,1,.3,1) both;
-  z-index:2;
 }
-/* 6 Randomized LeiBox-Inspired View Transition Modes (Unhurried, Breathing Cadence) */
-html[data-vt-mode=blinds]::view-transition-new(root){
-  animation:vt-blinds-reveal .48s cubic-bezier(.16,1,.3,1) both;
+::view-transition-new(root){z-index:2}
+::view-transition-image-pair(root){
+  --cobalt:#002fa7;
+  --acid:#ccff00;
+  --ice:#00d8ff;
+  background:var(--cobalt);
+  animation:vt-print .52s cubic-bezier(.38,.04,.18,1) both;
+  overflow:hidden;
 }
-html[data-vt-mode=prism]::view-transition-new(root){
-  animation:vt-prism-reveal .48s cubic-bezier(.16,1,.3,1) both;
+::view-transition-old(root),::view-transition-new(root){
+  --p:var(--df-progress);
+  --q:calc(1 - var(--p));
 }
-html[data-vt-mode=iris]::view-transition-new(root){
-  animation:vt-iris-reveal .48s cubic-bezier(.16,1,.3,1) both;
+html.vt-back::view-transition-image-pair(root){animation-duration:.38s}
+
+/* 01 / A pulse centered on the actual tap, with a two-tone rim. */
+html[data-vt-mode=ink]::view-transition-image-pair(root){
+  animation-duration:.58s;
+  background:conic-gradient(from 35deg at var(--vt-x) var(--vt-y),var(--acid) 0 23%,var(--cobalt) 23% 68%,var(--ice) 68%);
 }
-html[data-vt-mode=strata]::view-transition-new(root){
-  animation:vt-strata-reveal .48s cubic-bezier(.16,1,.3,1) both;
+html[data-vt-mode=ink]::view-transition-old(root){
+  mask-image:radial-gradient(circle at var(--vt-x) var(--vt-y),transparent calc(var(--p)*var(--vt-r) - 1px),black calc(var(--p)*var(--vt-r)));
 }
-html[data-vt-mode=flood][data-vt-edge=top]::view-transition-new(root){
-  animation:vt-flood-top .48s cubic-bezier(.16,1,.3,1) both;
-}
-html[data-vt-mode=flood][data-vt-edge=bottom]::view-transition-new(root){
-  animation:vt-flood-bottom .48s cubic-bezier(.16,1,.3,1) both;
-}
-html[data-vt-mode=flood][data-vt-edge=left]::view-transition-new(root){
-  animation:vt-flood-left .48s cubic-bezier(.16,1,.3,1) both;
-}
-html[data-vt-mode=flood][data-vt-edge=right]::view-transition-new(root){
-  animation:vt-flood-right .48s cubic-bezier(.16,1,.3,1) both;
-}
-html.vt-back::view-transition-new(root){
-  animation:vt-back-reveal .48s cubic-bezier(.16,1,.3,1) both;
+html[data-vt-mode=ink]::view-transition-new(root){
+  clip-path:circle(max(0px,calc(var(--p)*var(--vt-r) - 13px)) at var(--vt-x) var(--vt-y));
 }
 
-@keyframes vt-ink-reveal{
-  0%{clip-path:circle(0% at var(--vt-x,50vw) var(--vt-y,38vh));opacity:.86;filter:saturate(1.12)}
-  100%{clip-path:circle(155% at var(--vt-x,50vw) var(--vt-y,38vh));opacity:1;filter:saturate(1)}
+/* 02 / Five offset mechanical shutters. */
+html[data-vt-mode=shutter]::view-transition-image-pair(root){
+  animation-duration:.61s;
+  background:linear-gradient(to right,var(--cobalt) 0 20%,var(--acid) 20% 40%,var(--cobalt) 40% 60%,var(--ice) 60% 80%,var(--cobalt) 80%);
 }
-@keyframes vt-blinds-reveal{
-  0%{clip-path:inset(0 0 100% 0);opacity:.9;transform:translate3d(0,-10px,0)}
-  100%{clip-path:inset(0 0 0 0);opacity:1;transform:translate3d(0,0,0)}
+html[data-vt-mode=shutter]::view-transition-old(root),
+html[data-vt-mode=shutter]::view-transition-new(root){
+  --y:calc(var(--p)*148% - var(--lag));
+  --a:clamp(0%,var(--y),100%);
+  --b:clamp(0%,calc(var(--y) - 16%),100%);
+  --c:clamp(0%,calc(var(--y) - 32%),100%);
+  --d:clamp(0%,calc(var(--y) - 8%),100%);
+  --e:clamp(0%,calc(var(--y) - 24%),100%);
+  clip-path:polygon(0 var(--base),100% var(--base),100% var(--e),80% var(--e),80% var(--d),60% var(--d),60% var(--c),40% var(--c),40% var(--b),20% var(--b),20% var(--a),0 var(--a));
 }
-@keyframes vt-prism-reveal{
-  0%{clip-path:polygon(0 0,0 0,-28% 100%,-28% 100%);filter:saturate(1.18)}
-  100%{clip-path:polygon(0 0,130% 0,102% 100%,-28% 100%);filter:saturate(1)}
+html[data-vt-mode=shutter]::view-transition-old(root){--base:100%;--lag:0%}
+html[data-vt-mode=shutter]::view-transition-new(root){--base:0%;--lag:8%}
+
+/* 03 / Slanted racing stripe with fine registration marks. */
+html[data-vt-mode=slash]::view-transition-image-pair(root){
+  animation-duration:.43s;
+  background:repeating-linear-gradient(0deg,transparent 0 8px,#071333 8px 10px),var(--acid);
 }
-@keyframes vt-iris-reveal{
-  0%{clip-path:polygon(50% 50%,50% 50%,50% 50%,50% 50%);opacity:.9;transform:scale(1.02)}
-  100%{clip-path:polygon(50% -70%,170% 50%,50% 170%,-70% 50%);opacity:1;transform:scale(1)}
+html[data-vt-mode=slash]::view-transition-old(root){
+  --x:calc(var(--p)*140%);
+  clip-path:polygon(var(--x) 0,100% 0,100% 100%,calc(var(--x) - 29%) 100%);
 }
-@keyframes vt-strata-reveal{
-  0%{opacity:0;transform:translate3d(14px,0,0) scale(.994);filter:blur(3px)}
-  100%{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+html[data-vt-mode=slash]::view-transition-new(root){
+  --x:calc(var(--p)*140% - 7%);
+  clip-path:polygon(0 0,var(--x) 0,calc(var(--x) - 29%) 100%,0 100%);
 }
-@keyframes vt-flood-top{
-  0%{clip-path:inset(0 0 100% 0);opacity:.92}
-  100%{clip-path:inset(0 0 0 0);opacity:1}
+
+/* 04 / Halftone screen. Each cell opens from the centre. */
+html[data-vt-mode=dots]::view-transition-image-pair(root){
+  animation-duration:.46s;
+  animation-timing-function:cubic-bezier(.5,.05,.35,1);
+  background:var(--cobalt);
 }
-@keyframes vt-flood-bottom{
-  0%{clip-path:inset(100% 0 0 0);opacity:.92}
-  100%{clip-path:inset(0 0 0 0);opacity:1}
+html[data-vt-mode=dots]::view-transition-old(root),
+html[data-vt-mode=dots]::view-transition-new(root){
+  mask-size:clamp(22px,3.2vw,48px) clamp(22px,3.2vw,48px);
 }
-@keyframes vt-flood-left{
-  0%{clip-path:inset(0 100% 0 0);opacity:.92}
-  100%{clip-path:inset(0 0 0 0);opacity:1}
+html[data-vt-mode=dots]::view-transition-old(root){
+  mask-image:radial-gradient(circle farthest-corner,transparent calc(var(--p)*112% - 3%),black calc(var(--p)*112%));
 }
-@keyframes vt-flood-right{
-  0%{clip-path:inset(0 0 0 100%);opacity:.92}
-  100%{clip-path:inset(0 0 0 0);opacity:1}
+html[data-vt-mode=dots]::view-transition-new(root){
+  mask-image:radial-gradient(circle farthest-corner,black calc(var(--p)*112% - 10%),transparent calc(var(--p)*112% - 7%));
 }
-@keyframes vt-back-reveal{
-  from{opacity:0;transform:translate3d(0,10px,0) scale(.992);filter:blur(2px)}
-  to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+
+/* 05 / Archive sheets sliding over a gridded binding. */
+html[data-vt-mode=file]::view-transition-image-pair(root){
+  animation-duration:.6s;
+  background:linear-gradient(90deg,transparent 94%,var(--acid) 94% 95%,transparent 95%),
+    repeating-linear-gradient(0deg,#ffffff24 0 1px,transparent 1px 24px),
+    repeating-linear-gradient(90deg,#ffffff24 0 1px,transparent 1px 24px),var(--cobalt);
+}
+html[data-vt-mode=file]::view-transition-old(root){
+  transform-origin:bottom left;
+  transform:translateY(calc(-32% * var(--p))) rotate(calc(-5deg * var(--p))) scale(calc(1 - .14 * var(--p)));
+}
+html[data-vt-mode=file]::view-transition-new(root){
+  transform-origin:bottom left;
+  transform:translateY(calc(108% * var(--q))) rotate(calc(4deg * var(--q)));
+  clip-path:polygon(0 0,calc(100% - var(--q)*14vmin) 0,100% calc(var(--q)*14vmin),100% 100%,0 100%);
+  box-shadow:0 -3px 0 var(--acid);
+}
+
+/* 06 / A shallow travelling wave with a cyan edge. */
+html[data-vt-mode=wave]::view-transition-image-pair(root){
+  animation-duration:.57s;
+  background:linear-gradient(90deg,var(--ice),var(--cobalt) 47%,var(--ice));
+}
+html[data-vt-mode=wave]::view-transition-old(root),
+html[data-vt-mode=wave]::view-transition-new(root){
+  --y:calc(114% - var(--p)*134% + var(--lag));
+  --arc:calc(min(var(--p),var(--q))*23vmin);
+  clip-path:polygon(0 var(--base),100% var(--base),100% var(--y),90% calc(var(--y) + var(--arc)*.64),
+    80% calc(var(--y) + var(--arc)*.91),70% calc(var(--y) + var(--arc)*.87),60% calc(var(--y) + var(--arc)*.53),
+    50% var(--y),40% calc(var(--y) - var(--arc)*.53),30% calc(var(--y) - var(--arc)*.87),
+    20% calc(var(--y) - var(--arc)*.91),10% calc(var(--y) - var(--arc)*.64),0 var(--y));
+}
+html[data-vt-mode=wave]::view-transition-old(root){--base:0%;--lag:0px}
+html[data-vt-mode=wave]::view-transition-new(root){--base:100%;--lag:11px}
+
+/* 07 / Twin horizontal scan lines separate from the centre. */
+html[data-vt-mode=scan]::view-transition-image-pair(root){
+  animation-duration:.49s;
+  background:repeating-linear-gradient(90deg,var(--acid) 0 2px,var(--cobalt) 2px 7px,var(--cobalt) 7px 17px,var(--ice) 17px 21px,var(--cobalt) 21px 23px);
+}
+html[data-vt-mode=scan]::view-transition-old(root){
+  --d:calc(var(--p)*56%);
+  mask-image:linear-gradient(black calc(50% - var(--d)),transparent calc(50% - var(--d)),transparent calc(50% + var(--d)),black calc(50% + var(--d)));
+}
+html[data-vt-mode=scan]::view-transition-new(root){
+  clip-path:inset(clamp(0%,calc(54% - var(--p)*56%),50%) 0);
+}
+
+/* 08 / Hinged cover. The new page lies flat underneath. */
+html[data-vt-mode=hinge]::view-transition-image-pair(root){
+  animation-duration:.55s;
+  animation-timing-function:cubic-bezier(.42,.02,.3,1);
+}
+html[data-vt-mode=hinge]::view-transition-new(root){transform:scale(calc(1 + .035 * var(--q)))}
+html[data-vt-mode=hinge]::view-transition-old(root){
+  z-index:3;
+  transform-origin:left center;
+  transform:perspective(130vw) translateX(calc(-4% * var(--p))) rotateY(calc(90deg * var(--p)));
+  box-shadow:7px 0 0 var(--acid),12px 0 0 var(--cobalt);
 }
 
 /* 1. Fluid Spring Indicator for Header Nav & Filter Tabs */
@@ -471,6 +544,7 @@ header nav.has-fluid-pill [aria-current]:after{
   .fluid-pill{transition:none!important}
   .sail-toc,
   .nt-palette{transition:none!important}
+  ::view-transition-image-pair(*),
   ::view-transition-old(*),
   ::view-transition-new(*),
   ::view-transition-group(*){animation:none!important}
