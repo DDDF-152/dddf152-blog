@@ -1,5 +1,5 @@
 import {livePosts,onlineId} from './writer.mjs';
-import shell from './shell.mjs';
+import shell,{archiveShell} from './shell.mjs';
 
 const names={essay:'长文',book:'读书',life:'随笔'};
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,6 +14,14 @@ function reader(p){
   return shell.replace(/@@([A-Z]+)@@/g,(_,k)=>values[k]??'');
 }
 function home(html,posts){
+  // Reuse this request's public D1 rows; searches still request a fresh full index.
+  if(archiveShell&&posts.length<=30){
+    const preview=archive(archiveShell,posts);
+    if(preview.length<=32000){
+      const payload=JSON.stringify(preview).replaceAll('<','\\u003c');
+      html=html.replace('</head>',()=>'<script id="initial-archive" type="application/json">'+payload+'</script></head>');
+    }
+  }
   const first=posts[0];
   const feature=`<section class="deck feature" aria-label="最新文章"><a class="sheet" href="/article/${first.id}/">
     ${cover(first,'')}<div class="sheet-copy"><div class="sheet-info"><span>01 // 最新文章</span>
