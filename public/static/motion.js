@@ -102,7 +102,7 @@
       for (let i = 0; i < 5; i++) {
         const b = document.createElement('i');
         b.className = 'vt-blind';
-        b.style.setProperty('--d', (i * 34) + 'ms');
+        b.style.setProperty('--d', (i * 68) + 'ms');
         wrap.append(b);
       }
       stage.append(wrap);
@@ -126,7 +126,7 @@
       for (let i = 0; i < 4; i++) {
         const s = document.createElement('i');
         s.className = 'vt-stratum';
-        s.style.setProperty('--d', (i * 38) + 'ms');
+        s.style.setProperty('--d', (i * 72) + 'ms');
         wrap.append(s);
       }
       stage.append(wrap);
@@ -152,27 +152,27 @@
     beam.setAttribute('aria-hidden', 'true');
 
     document.body.append(stage, beam);
-    setTimeout(() => { stage.remove(); beam.remove(); }, 720);
+    setTimeout(() => { stage.remove(); beam.remove(); }, 1450);
   }
 
   function revealFrames(mode, edge, idx) {
-    if (mode === 'blinds') return [{ opacity: 0, transform: 'translate3d(0,-12px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
-    if (mode === 'prism') return [{ opacity: 0, transform: 'translate3d(-16px,4px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
-    if (mode === 'iris') return [{ opacity: 0, transform: 'scale(.975)' }, { opacity: 1, transform: 'scale(1)' }];
+    if (mode === 'blinds') return [{ opacity: 0, transform: 'translate3d(0,-18px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
+    if (mode === 'prism') return [{ opacity: 0, transform: 'translate3d(-22px,6px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
+    if (mode === 'iris') return [{ opacity: 0, transform: 'scale(.968)' }, { opacity: 1, transform: 'scale(1)' }];
     if (mode === 'strata') {
-      const dir = idx % 2 === 0 ? -14 : 14;
+      const dir = idx % 2 === 0 ? -20 : 20;
       return [{ opacity: 0, transform: `translate3d(${dir}px,0,0)` }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
     }
     if (mode === 'flood') {
       const map = {
-        top: 'translate3d(0,-14px,0)',
-        bottom: 'translate3d(0,14px,0)',
-        left: 'translate3d(-16px,0,0)',
-        right: 'translate3d(16px,0,0)',
+        top: 'translate3d(0,-20px,0)',
+        bottom: 'translate3d(0,20px,0)',
+        left: 'translate3d(-22px,0,0)',
+        right: 'translate3d(22px,0,0)',
       };
-      return [{ opacity: 0, transform: map[edge] || 'translate3d(0,12px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
+      return [{ opacity: 0, transform: map[edge] || 'translate3d(0,18px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
     }
-    return [{ opacity: 0, transform: 'translate3d(0,12px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
+    return [{ opacity: 0, transform: 'translate3d(0,18px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
   }
 
   function revealMain(mode, edge) {
@@ -187,14 +187,14 @@
       ),
     ].slice(0, 6);
     if (!targets.length) {
-      main.animate(revealFrames(m, e, 0), { duration: 310, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
+      main.animate(revealFrames(m, e, 0), { duration: 600, delay: 60, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
       return;
     }
     targets.forEach((el, idx) => {
       el.animate(revealFrames(m, e, idx), {
-        duration: 330,
-        delay: idx * 34,
-        easing: 'cubic-bezier(.22,1,.36,1)',
+        duration: 640,
+        delay: 60 + idx * 75,
+        easing: 'cubic-bezier(.16,1,.3,1)',
         fill: 'backwards',
       });
     });
@@ -223,11 +223,11 @@
     recordOrigin,
     spawnWave,
     reveal: revealMain,
-    async swap(commit, origin, back = false) {
-      // Reuse the freshly picked mode from the click handler if within 300ms, otherwise draw a fresh mode
+    async swap(commit, origin, back = false, startedAt = 0) {
+      // Reuse the freshly picked mode from the click handler if within 800ms, otherwise draw a fresh mode
       let stored = null;
       try { stored = JSON.parse(sessionStorage.getItem(VT_KEY) || 'null'); } catch {}
-      const fresh = stored && Date.now() - stored.t < 400;
+      const fresh = stored && Date.now() - stored.t < 800;
       const picked = recordOrigin(
         origin || lastOrigin,
         null,
@@ -244,6 +244,12 @@
       handlingSpa = true;
       root.classList.toggle('vt-back', Boolean(back));
       try {
+        // Reserve a gentle breathing window (180ms) for cached instant hops so page load & motion breathe naturally;
+        // if real network fetch already took >= 180ms, proceed immediately with zero extra wait.
+        if (!back && startedAt) {
+          const remain = 180 - (performance.now() - startedAt);
+          if (remain > 16) await new Promise(r => setTimeout(r, remain));
+        }
         if (typeof document.startViewTransition === 'function') {
           if (activeVT) {
             try { activeVT.skipTransition(); } catch {}
@@ -260,7 +266,7 @@
           });
         } else {
           root.classList.add('vt-fallback-out');
-          await new Promise(r => setTimeout(r, 145));
+          await new Promise(r => setTimeout(r, 290));
           commit();
           root.classList.remove('vt-fallback-out', 'vt-back');
           if (!back) spawnWave(picked, picked.mode, picked.edge);
@@ -277,7 +283,7 @@
         stored = JSON.parse(sessionStorage.getItem(VT_KEY) || 'null');
         sessionStorage.removeItem(VT_KEY);
       } catch {}
-      if (stored && Date.now() - stored.t < 4500) {
+      if (stored && Date.now() - stored.t < 8000) {
         const picked = recordOrigin(stored, null, false, stored.m, stored.e);
         spawnWave(picked, picked.mode, picked.edge);
         revealMain(picked.mode, picked.edge);
@@ -360,10 +366,10 @@ window.blogPage((signal) => {
       raf = 0;
       const dt = last ? Math.min(0.04, (now - last) / 1000) : 0.016;
       last = now;
-      const m1 = stepSpring(sX, 270, 22, dt);
-      const m2 = stepSpring(sY, 270, 22, dt);
-      const m3 = stepSpring(sW, 270, 22, dt);
-      const m4 = stepSpring(sH, 270, 22, dt);
+      const m1 = stepSpring(sX, 155, 18, dt);
+      const m2 = stepSpring(sY, 155, 18, dt);
+      const m3 = stepSpring(sW, 155, 18, dt);
+      const m4 = stepSpring(sH, 155, 18, dt);
       paint();
       if (m1 || m2 || m3 || m4) raf = requestAnimationFrame(tick);
       else last = 0;
@@ -468,9 +474,9 @@ window.blogPage((signal) => {
           s.ry.target = (nx - 0.5) * 5.2;
           s.ty.target = -3;
         }
-        const a = stepSpring(s.rx, 175, 16, dt);
-        const b = stepSpring(s.ry, 175, 16, dt);
-        const c = stepSpring(s.ty, 195, 17, dt);
+        const a = stepSpring(s.rx, 110, 15, dt);
+        const b = stepSpring(s.ry, 110, 15, dt);
+        const c = stepSpring(s.ty, 125, 16, dt);
         if (a || b || c) alive = true; else moving.delete(s);
         if (s.rx.value === 0 && s.ry.value === 0 && s.ty.value === 0) {
           s.card.style.transform = '';
@@ -567,7 +573,7 @@ window.blogPage((signal) => {
       last = now;
       let alive = false;
       for (const s of moving) {
-        if (stepSpring(s.spring, 175, 19, dt)) alive = true; else moving.delete(s);
+        if (stepSpring(s.spring, 118, 17, dt)) alive = true; else moving.delete(s);
         paintStack(s);
       }
       if (alive) raf = requestAnimationFrame(tick);
@@ -715,10 +721,10 @@ window.blogPage((signal) => {
       phase += dt;
       const scrollDelta = dt > 0 ? clamp((scrollY - prevScroll) / dt, -5000, 5000) : 0;
       prevScroll = scrollY;
-      vel += (180 * (target - y) - 24 * vel) * dt;
+      vel += (115 * (target - y) - 19 * vel) * dt;
       y += vel * dt;
       const targetRoll = clamp(vel * 0.045 + scrollDelta * 0.004, -14, 14);
-      roll += (targetRoll - roll) * (1 - Math.exp(-dt * 12));
+      roll += (targetRoll - roll) * (1 - Math.exp(-dt * 9));
       draw();
       if (Math.abs(target - y) > 0.15 || Math.abs(vel) > 0.25 || Math.abs(roll) > 0.2) {
         raf = requestAnimationFrame(tick);
