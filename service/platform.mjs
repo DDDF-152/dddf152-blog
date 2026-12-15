@@ -1,4 +1,5 @@
 import catalog from './catalog.mjs';
+import {allowR2Write,allowR2Read,allowKvWrite,allowQueueOps,recordR2Object,quotaSummary} from './quota.mjs';
 
 const {revision,ids,images}=catalog;
 const known=new Set(ids);
@@ -44,13 +45,18 @@ export async function sync(env,force=false){
   if(env.IMAGES){
     for(const name of pending.slice(0,6)){
       const digest=images[name],key='published/'+digest;
+      if(!(await allowR2Read(env,1)).allowed)break;
       const existing=await env.IMAGES.head(key);
       if(!existing){
         const response=await env.ASSETS.fetch(assetURL(name));
         const bytes=await response.arrayBuffer();
         if(!response.ok||await sha(bytes)!==digest)throw Error('Image digest mismatch');
+        if(!(await allowR2Write(env,bytes.byteLength,key)).allowed)break;
         const contentType=mediaTypes[name.split('.').at(-1).toLowerCase()];
         await env.IMAGES.put(key,bytes,{httpMetadata:{contentType}});
+        await recordR2Object(db,key,bytes.byteLength);
+      }else{
+        await recordR2Object(db,key,existing.size||0);
       }
       await db.prepare('INSERT OR IGNORE INTO image_sync(digest,synced) VALUES(?,unixepoch())').bind(digest).run();
     }
@@ -61,6 +67,7 @@ export async function sync(env,force=false){
 export async function serveImage(request,env){
   const path=decodeURIComponent(new URL(request.url).pathname);
   if(!Object.hasOwn(images,path)||!env.IMAGES||request.headers.has('Range'))return env.ASSETS.fetch(request);
+  if(!(await allowR2Read(env,1)).allowed)return env.ASSETS.fetch(request);
   try{
     const obj=await env.IMAGES.get('published/'+images[path]);
     if(obj){
@@ -89,7 +96,7 @@ export async function articles(env,id){
   const rows=(await stmt.all()).results.filter(row=>known.has(row.id));
   if(rows.length!==(id===null?ids.length:1))return Response.json({error:'内容同步中，请直接访问静态文章。'},{status:503});
   const data={items:rows.map(row=>({...row,tags:JSON.parse(row.tags)}))};
-  try{await env.CACHE?.put(key,JSON.stringify(data),{expirationTtl:900})}catch{/* Best effort. */}
+  try{if(env.CACHE&&(await allowKvWrite(env)).allowed)await env.CACHE.put(key,JSON.stringify(data),{expirationTtl:900})}catch{/* Best effort. */}
   return result(data,'MISS');
 }
 
@@ -98,6 +105,7 @@ export async function flush(env){
   if(!env.NOTIFICATIONS)return;
   const jobs=await env.DB.prepare('SELECT id FROM notices WHERE delivered IS NULL AND (sent IS NULL OR sent<unixepoch()-600) ORDER BY id LIMIT 30').all();
   if(!jobs.results.length)return;
+  if(!(await allowQueueOps(env,jobs.results.length)).allowed)return;
   await env.NOTIFICATIONS.sendBatch(jobs.results.map(({id})=>({body:{id}})));
   const marks=jobs.results.map(()=>'?').join(',');
   await env.DB.prepare('UPDATE notices SET sent=unixepoch() WHERE id IN ('+marks+')').bind(...jobs.results.map(j=>j.id)).run();
@@ -125,8 +133,9 @@ export async function dashboard(env){
     db.prepare('SELECT id,title FROM articles WHERE revision=? ORDER BY published DESC LIMIT 20').bind(revision)
   ]);
   const synced=new Set(assets.results.map(r=>r.digest));
+  const quota=await quotaSummary(env);
   return {...stats.results[0],total:ids.length,images:imageNames.length,
     stored:imageNames.filter(n=>synced.has(images[n])).length,
     kv:!!env.CACHE,r2:!!env.IMAGES,queue:!!env.NOTIFICATIONS,local:env.LOCAL_PREVIEW===true,
-    people:people.results,inbox:inbox.results,posts:posts.results};
+    quota,people:people.results,inbox:inbox.results,posts:posts.results};
 }

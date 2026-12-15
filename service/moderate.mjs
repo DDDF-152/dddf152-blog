@@ -19,6 +19,18 @@ input,textarea,select,button{font:inherit;padding:7px 12px;margin:5px 8px 5px 0;
 textarea{width:100%;height:100px}
 button{background:#1452cc;color:white;cursor:pointer}
 p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
+.quota-box{background:white;border-top:3px solid #1452cc;padding:16px 18px;margin:14px 0}
+.quota-box.warn{border-top-color:#e68a00}.quota-box.tripped{border-top-color:#e01e5a}
+.quota-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.quota-badge{font:700 13px/1 Consolas,monospace;padding:4px 9px;background:#e6f0ff;color:#1452cc}
+.quota-box.warn .quota-badge{background:#fff3d6;color:#995c00}.quota-box.tripped .quota-badge{background:#ffe0ea;color:#b81447}
+.quota-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 12px}
+.quota-item{background:#f5f8fd;padding:10px 12px;border-left:3px solid #1452cc}
+.quota-item.warn{border-left-color:#e68a00}.quota-item.tripped{border-left-color:#e01e5a}
+.quota-item b{display:block;font-size:13px}.quota-item strong{display:block;font:700 16px/1.5 Consolas,monospace;color:#102344}
+.quota-bar{height:5px;background:#dce6f4;margin:6px 0 4px;overflow:hidden}
+.quota-bar i{display:block;height:100%;background:#1452cc}.quota-item.warn .quota-bar i{background:#e68a00}.quota-item.tripped .quota-bar i{background:#e01e5a}
+@media(max-width:720px){.quota-grid{grid-template-columns:1fr 1fr}}
 </style><link rel="stylesheet" href="/static/desk.css">
 <div class="label">DDDF152　 /　 JOURNAL</div>
 <h1>写作与站点管理</h1>
@@ -90,6 +102,11 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 </div>
 <button id="sync">同步静态文章和图片</button><button id="refresh" class="secondary">刷新状态</button>
 <small id="mode"></small><p id="op" role="status"></p>
+<section id="quota-box" class="quota-box" hidden>
+<div class="quota-head"><div><div class="label">04 / FREE-TIER GUARD</div><h2 style="margin:2px 0 0;font-size:19px">Cloudflare 免费额度监控与熔断</h2></div><span id="quota-status" class="quota-badge"></span></div>
+<div id="quota-grid" class="quota-grid"></div>
+<div><button id="breaker-toggle" class="secondary"></button><button id="reconcile-r2" class="secondary">校准 R2 实占空间</button><small id="quota-meta"></small></div>
+</section>
 <details open><summary>站内通知</summary><ul id="inbox"></ul><button id="read" class="secondary">全部标为已读</button></details>
 <details><summary>本机导出的静态文章</summary><ul id="posts"></ul></details>
 <details><summary>最近互动的读者</summary><ul id="people"></ul></details>
@@ -139,6 +156,47 @@ async function overview(){
   draw('posts',s.posts,(li,p)=>{const link=el('a','#'+p.id+'　'+p.title);link.href='/article/'+p.id+'/';li.append(link)});
   byId('read').disabled=!s.unread;
   byId('read').onclick=()=>operate(async()=>{await ops({action:'read',through:s.inbox[0].id})});
+  renderQuota(s.quota);
+}
+function fmtBytes(n){
+  if(n>=1073741824)return (n/1073741824).toFixed(2)+' GB';
+  if(n>=1048576)return (n/1048576).toFixed(1)+' MB';
+  if(n>=1024)return (n/1024).toFixed(1)+' KB';
+  return n+' B';
+}
+function fmtVal(n,unit){return unit==='bytes'?fmtBytes(n):Number(n).toLocaleString('en-US')}
+function renderQuota(q){
+  const box=byId('quota-box'),grid=byId('quota-grid');
+  if(!q){box.hidden=true;return}
+  box.hidden=false;
+  box.className='quota-box'+(q.status==='ok'?'':' '+q.status);
+  byId('quota-status').textContent=q.manual?'手动紧急熔断中':q.status==='tripped'?'已自动熔断保护':q.status==='warn'?'接近安全阈值 (≥70%)':'正常 · 免费安全区内';
+  const rows=[
+    ['R2 总存储（防扣费）',q.meters.r2Bytes],
+    ['R2 月写入 Class A',q.meters.r2ClassA],
+    ['R2 月读取 Class B',q.meters.r2ClassB],
+    ['Worker 日请求',q.meters.workerReq],
+    ['KV 日写入',q.meters.kvWrites],
+    ['Queues 日操作',q.meters.queueOps]
+  ];
+  grid.replaceChildren();
+  for(const [title,m] of rows){
+    const card=el('div','');
+    card.className='quota-item'+(m.tripped?' tripped':m.warn?' warn':'');
+    const bar=el('div','');bar.className='quota-bar';
+    const fill=el('i','');fill.style.width=Math.min(100,m.pct)+'%';bar.append(fill);
+    card.append(el('b',title),el('strong',fmtVal(m.used,m.unit)+' / '+fmtVal(m.cap,m.unit)),bar,
+      el('small','熔断占比 '+m.pct+'% · 免费上限 '+fmtVal(m.free,m.unit)));
+    grid.append(card);
+  }
+  const btn=byId('breaker-toggle');
+  btn.textContent=q.manual?'解除紧急熔断':'开启紧急熔断（纯静态保底）';
+  btn.onclick=()=>operate(async()=>{await ops({action:'breaker',tripped:!q.manual})});
+  byId('reconcile-r2').onclick=()=>operate(async()=>{
+    const r=await ops({action:'reconcile_r2'});
+    op.textContent=r.supported?'已校准 R2：'+r.objects+' 个对象，共 '+fmtBytes(r.bytes):'当前环境不支持 R2 列举。';
+  });
+  byId('quota-meta').textContent='统计日 '+q.day+' · 统计月 '+q.month+' · 已登记 R2 对象 '+q.r2Objects+' 个';
 }
 async function operate(fn){
   const btn=byId('sync');btn.disabled=true;op.textContent='正在处理…';

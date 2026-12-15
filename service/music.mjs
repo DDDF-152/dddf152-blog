@@ -1,4 +1,5 @@
 import seed from './music-seed.mjs';
+import {allowR2Write,allowR2Read,allowKvWrite,recordR2Object,removeR2Object} from './quota.mjs';
 
 // The bundled public metadata is the initial snapshot only. Edits survive future deployments.
 const schema=`CREATE TABLE IF NOT EXISTS music_library (
@@ -53,7 +54,7 @@ export async function playlist(env){
   const cacheKey='music:v1:'+revision;
   try{const hit=await env.CACHE?.get(cacheKey,'json');if(hit)return json(hit)}catch{}
   const data=build(await readRows(env.DB),false);
-  try{await env.CACHE?.put(cacheKey,JSON.stringify(data),{expirationTtl:900})}catch{}
+  try{if(env.CACHE&&(await allowKvWrite(env)).allowed)await env.CACHE.put(cacheKey,JSON.stringify(data),{expirationTtl:900})}catch{}
   return json(data);
 }
 async function metadata(path){
@@ -153,12 +154,16 @@ export async function musicUpload(request,env,url){
   if(!size||size>(types[ext].startsWith('audio/')?60:5)*1024*1024)return fail('音频上限 60 MB，封面上限 5 MB。',413);
   // Stream the fixed-length request into private R2, avoiding a second in-memory copy.
   const file=crypto.randomUUID()+'.'+ext,key='music/'+file;
+  const gate=await allowR2Write(env,size,key);
+  if(!gate.allowed)return fail(gate.error,gate.status||503);
   await env.IMAGES.put(key,request.body,{httpMetadata:{contentType:types[ext]}});
   const prefix=await env.IMAGES.get(key,{range:{offset:0,length:Math.min(16,size)}});
   if(!prefix||!sniff(new Uint8Array(await new Response(prefix.body).arrayBuffer()),ext)){
     await env.IMAGES.delete(key);
+    await removeR2Object(env.DB,key);
     return fail('文件内容与扩展名不匹配。',415);
   }
+  await recordR2Object(env.DB,key,size);
   return json({url:'/api/music/file/'+file});
 }
 export async function musicFile(request,env,path){
@@ -172,10 +177,12 @@ export async function musicFile(request,env,path){
       WHERE l.slot LIKE 'list:%' AND json_extract(song.value,'$.number')=substr(t.slot,9)
     )) LIMIT 1`).bind(path,path).first();
   if(!row)return fail('文件未公开。',404);
+  const readGate=await allowR2Read(env,request.method==='HEAD'?1:2);
+  if(!readGate.allowed)return fail(readGate.error,503);
   const key='music/'+match[1]+'.'+match[2],meta=await env.IMAGES.head(key);
   if(!meta)return fail('文件不存在。',404);
   const size=meta.size,headers=new Headers({'Content-Type':types[match[2]],'Accept-Ranges':'bytes',
-    'Cache-Control':'private, max-age=0, must-revalidate','X-Content-Type-Options':'nosniff',ETag:meta.httpEtag});
+    'Cache-Control':'private, max-age=300','X-Content-Type-Options':'nosniff',ETag:meta.httpEtag});
   const range=request.method==='GET'&&request.headers.get('Range');
   let start=0,end=size-1;
   if(range){

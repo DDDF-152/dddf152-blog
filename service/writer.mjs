@@ -1,5 +1,6 @@
 import MarkdownIt from './markdown.mjs';
 import catalog from './catalog.mjs';
+import {allowR2Write,allowR2Read,recordR2Object} from './quota.mjs';
 
 // Online IDs have a separate range so future Django exports cannot overwrite them.
 export const OFFSET = 1000000000000;
@@ -77,7 +78,11 @@ export async function uploadImage(req,env){
   if(!ext||mime[ext]!==req.headers.get('Content-Type'))return error('支持 JPG、PNG、GIF 或 WebP 图片。',415);
   const hash=await crypto.subtle.digest('SHA-256',bytes);
   const key=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')+'.'+ext;
-  await env.IMAGES.put('writing/'+key,bytes,{httpMetadata:{contentType:mime[ext]}});
+  const r2Key='writing/'+key;
+  const gate=await allowR2Write(env,bytes.byteLength,r2Key);
+  if(!gate.allowed)return error(gate.error,gate.status||503);
+  await env.IMAGES.put(r2Key,bytes,{httpMetadata:{contentType:mime[ext]}});
+  await recordR2Object(env.DB,r2Key,bytes.byteLength);
   return json({url:'/api/images/'+key});
 }
 export async function uploadedImage(request,env,path,admin=false){
@@ -88,6 +93,8 @@ export async function uploadedImage(request,env,path,admin=false){
       (instr(html,?)>0 OR json_extract(live,'$.cover')=?) LIMIT 1`,'src="'+path+'"',path);
     if(!rows.length)return missing();
   }
+  const readGate=await allowR2Read(env,1);
+  if(!readGate.allowed)return error(readGate.error,503);
   const obj=await env.IMAGES.get('writing/'+key);
   if(!obj)return missing();
   return new Response(request.method==='HEAD'?null:obj.body,{headers:{

@@ -4,6 +4,7 @@ import {adminPage} from './moderate.mjs';
 import {studio,uploadImage,uploadedImage,combinedArticles,hasLive} from './writer.mjs';
 import {onlinePage} from './pages.mjs';
 import {sync,articles,serveImage,flush,deliver,dashboard,userStatement} from './platform.mjs';
+import {allowWorkerRequest,setManualTrip,reconcileR2,isManualTripped} from './quota.mjs';
 
 const allowed = new Set(topics);
 const headers = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
@@ -28,6 +29,18 @@ async function limited(db,ip,type,now,secret){
 }
 async function handle(request,env){
   const url=new URL(request.url), path=url.pathname, db=env.DB;
+  const isAdminPath=path==='/api/manage/'||path==='/api/ops'||path==='/api/moderate'||path.startsWith('/api/studio');
+  if(!isAdminPath&&db){
+    const gate=await allowWorkerRequest(env);
+    if(!gate.allowed){
+      if(!path.startsWith('/api/')){
+        if(!['GET','HEAD'].includes(request.method))return fail('不支持的请求。',405);
+        if(env.ASSETS)return env.ASSETS.fetch(request);
+      }
+      return Response.json({error:'已触发 Cloudflare 免费额度保护熔断，暂仅提供静态页面访问。',reason:gate.reason},
+        {status:503,headers:{...headers,'Retry-After':'3600'}});
+    }
+  }
   if(!path.startsWith('/api/')){
     if(!['GET','HEAD'].includes(request.method))return fail('不支持的请求。',405);
     if(path==='/'||path==='/archive/'||path.startsWith('/article/'))return onlinePage(request,env,url);
@@ -94,6 +107,13 @@ async function handle(request,env){
       await db.prepare("UPDATE notices SET seen=? WHERE recipient='owner' AND delivered IS NOT NULL AND seen IS NULL AND id<=?")
         .bind(now,data.through).run();
       return send({ok:true});
+    }
+    if(data.action==='breaker'&&typeof data.tripped==='boolean'){
+      const manual=await setManualTrip(db,data.tripped);
+      return send({ok:true,manual});
+    }
+    if(data.action==='reconcile_r2'){
+      return send(await reconcileR2(env));
     }
     return fail('未知操作。');
   }
@@ -163,6 +183,7 @@ async function dispatch(env){
 export default {
   queue:deliver,
   async scheduled(event,env){
+    if(env.DB&&await isManualTripped(env.DB))return;
     await Promise.all([sync(env),flush(env)]);
   },
   async fetch(request,env){

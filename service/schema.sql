@@ -60,3 +60,13 @@ BEGIN
  INSERT INTO notices(recipient,kind,topic,message_id)
  SELECT user_id,'reply',NEW.topic,NEW.id FROM message_authors WHERE message_id=NEW.id;
 END;
+CREATE TABLE IF NOT EXISTS quota_meter (
+ metric TEXT NOT NULL, period TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0,
+ updated INTEGER NOT NULL DEFAULT (unixepoch()), PRIMARY KEY (metric, period)
+);
+CREATE TABLE IF NOT EXISTS r2_objects (
+ key TEXT PRIMARY KEY, size INTEGER NOT NULL, updated INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE TABLE IF NOT EXISTS quota_state (
+ key TEXT PRIMARY KEY, value TEXT NOT NULL, updated INTEGER NOT NULL DEFAULT (unixepoch())
+);
