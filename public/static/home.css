@@ -286,14 +286,14 @@ body.journal-home:has(#home-radio){padding-bottom:0}
 @keyframes pulse-bar{from{transform:scaleY(.35)}to{transform:scaleY(1.25)}}
 @media(prefers-reduced-motion:no-preference){
   .on-air .bars i{animation-name:pulse-bar;animation-duration:.65s;animation-iteration-count:infinite;animation-direction:alternate}
-  .sheet{animation:appear .45s ease-out}
+  .sheet{animation:appear .2s ease-out}
 }
 
 /* Parallel 4-Slot Content Bento Grid (01 Archive / 02 Photo Wall / 03 Field Notes / 04 Projects) */
 .home-grid{display:grid;grid-template-columns:33fr 41fr 26fr;grid-template-rows:repeat(2,clamp(172px,14vw,204px));gap:var(--gap)}
 .deck{position:relative;isolation:isolate;min-width:0}
-.feature{grid-row:span 2;background:var(--paper) url(archive-day.jpg) center 45%/cover no-repeat;color:var(--ink)}
-[data-theme=dark] .feature{background:#050812 url(archive-card.jpg) center 45%/cover no-repeat;color:#ffffff}
+.feature{grid-row:span 2;background:var(--paper) url(archive-day.webp) center 45%/cover no-repeat;color:var(--ink)}
+[data-theme=dark] .feature{background:#050812 url(archive-card.webp) center 45%/cover no-repeat;color:#ffffff}
 .gallery{grid-column:span 2}
 .sheet{position:absolute;inset:0;display:flex;align-items:end;padding:var(--pad);overflow:hidden}
 .sheet:focus-visible,#home-theme:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
@@ -327,7 +327,7 @@ body.journal-home:has(#home-radio){padding-bottom:0}
 .deck:has(img) .pager [aria-pressed=true]:before,[data-theme=dark] .feature .pager [aria-pressed=true]:before{background:var(--lime)}
 
 /* 02 Photo Wall (Crisp Photographic Materiality) */
-.sample-wall{background:linear-gradient(90deg,var(--paper) 10%,color-mix(in srgb,var(--paper) 74%,transparent) 38%,transparent 68%),url(photowall-card.jpg) right center/cover no-repeat}
+.sample-wall{background:linear-gradient(90deg,var(--paper) 10%,color-mix(in srgb,var(--paper) 74%,transparent) 38%,transparent 68%),url(photowall-card.webp) right center/cover no-repeat}
 .sample-wall:after{
   content:"";
   position:absolute;
@@ -343,7 +343,7 @@ body.journal-home:has(#home-radio){padding-bottom:0}
     linear-gradient(var(--lime),var(--lime)) bottom right/2px 18px;
   background-repeat:no-repeat;
 }
-[data-theme=dark] .sample-wall{background:linear-gradient(90deg,var(--paper) 12%,rgba(9,16,34,.74) 42%,transparent 76%),url(photowall-night.jpg) right center/cover no-repeat}
+[data-theme=dark] .sample-wall{background:linear-gradient(90deg,var(--paper) 12%,rgba(9,16,34,.74) 42%,transparent 76%),url(photowall-night.webp) right center/cover no-repeat}
 
 /* 03 Field Notes (Balanced Density with Timestamped Excerpt + Subtle 03 Watermark) */
 .notes .sheet,.sample-wall,.projects-card .sheet{align-items:center}

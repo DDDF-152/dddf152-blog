@@ -55,11 +55,12 @@ export async function onlinePage(request,env,url){
   }
   const isArchive=url.pathname==='/archive/';
   try{
-    const posts=await livePosts(env.DB,null,isArchive&&!!url.searchParams.get('q'));
-    if(posts.length){
-      const file=await env.ASSETS.fetch(new Request(url.origin+url.pathname));
-      if(file.ok)return response((isArchive?archive:home)(await file.text(),posts));
-    }
+    const [file,posts]=await Promise.all([
+      env.ASSETS.fetch(new Request(url.origin+url.pathname,{method:request.method})),
+      livePosts(env.DB,null,isArchive&&!!url.searchParams.get('q'))
+    ]);
+    if(!posts.length||!file.ok||request.method==='HEAD')return file;
+    return response((isArchive?archive:home)(await file.text(),posts));
   }catch(err){console.warn('Using static index fallback',err.name)}
   return env.ASSETS.fetch(request);
 }

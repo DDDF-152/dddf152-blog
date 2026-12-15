@@ -41,11 +41,15 @@ if(toc){
     a.style.marginLeft=Math.max(0,Number(heading.tagName[1])-2)+'em';
     toc.append(a);toc.hidden=false;
   });
+  let frame=0;
   const progress=()=>{
+    frame=0;
     const article=$('article .prose').getBoundingClientRect();
     $('.progress').style.width=Math.min(100,Math.max(0,100*(innerHeight-article.top)/article.height))+'%';
   };
-  addEventListener('scroll',progress,{passive:true,signal});progress();
+  addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(progress)},{passive:true,signal});
+  signal.addEventListener('abort',()=>cancelAnimationFrame(frame),{once:true});
+  progress();
 }
 const lightbox=$('#lightbox');
 if(lightbox){

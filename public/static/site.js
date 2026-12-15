@@ -177,7 +177,7 @@ const mountFracture = (host, bg, pos, size, pattern) => {
   setTimeout(() => stage.remove(), maxEnd + 80);
 };
 const runThemeScan = (wasDark) => {
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if(matchMedia('(prefers-reduced-motion: reduce), (max-width: 800px)').matches) return;
   document.querySelector('.theme-scan')?.remove();
   const scan = document.createElement('div');
   scan.className = 'theme-scan';
@@ -197,8 +197,8 @@ const runThemeScan = (wasDark) => {
   if(hero){
     const cs = getComputedStyle(hero);
     const art = wasDark
-      ? (cs.getPropertyValue('--night').trim() || 'url(/static/night.jpg)')
-      : (cs.getPropertyValue('--day').trim() || 'url(/static/day.jpg)');
+      ? (cs.getPropertyValue('--night').trim() || 'url(/static/night.webp)')
+      : (cs.getPropertyValue('--day').trim() || 'url(/static/day.webp)');
     mountFracture(hero, art, 'center', 'cover', patterns[pi++]);
   }
   if(feature){
@@ -206,14 +206,14 @@ const runThemeScan = (wasDark) => {
     const art = hasImg
       ? 'linear-gradient(135deg,rgba(44,226,255,.26),rgba(13,23,43,.45),rgba(200,250,50,.18))'
       : (wasDark
-        ? 'linear-gradient(0deg,#031434f5,#051c3bc9 36%,transparent 84%),url(/static/archive-card.jpg)'
-        : 'linear-gradient(0deg,rgba(239,245,250,.94) 0%,rgba(239,245,250,.56) 30%,transparent 62%),url(/static/archive-day.jpg)');
+        ? 'linear-gradient(0deg,#031434f5,#051c3bc9 36%,transparent 84%),url(/static/archive-card.webp)'
+        : 'linear-gradient(0deg,rgba(239,245,250,.94) 0%,rgba(239,245,250,.56) 30%,transparent 62%),url(/static/archive-day.webp)');
     mountFracture(feature, art, 'center 45%', 'cover', patterns[pi++]);
   }
   if(wall){
     const art = wasDark
-      ? 'linear-gradient(90deg,#0d172b 10%,rgba(13,23,43,.68) 42%,transparent 76%),url(/static/photowall-night.jpg)'
-      : 'linear-gradient(90deg,#ffffff 8%,rgba(255,255,255,.58) 40%,transparent 74%),url(/static/photowall-card.jpg)';
+      ? 'linear-gradient(90deg,#0d172b 10%,rgba(13,23,43,.68) 42%,transparent 76%),url(/static/photowall-night.webp)'
+      : 'linear-gradient(90deg,#ffffff 8%,rgba(255,255,255,.58) 40%,transparent 74%),url(/static/photowall-card.webp)';
     mountFracture(wall, art, 'right center', 'cover', patterns[pi++]);
   }else if(gallery){
     mountFracture(gallery, 'linear-gradient(135deg,rgba(44,226,255,.24),rgba(13,23,43,.35),rgba(200,250,50,.18))', 'center', 'cover', patterns[pi++]);

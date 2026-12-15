@@ -114,7 +114,7 @@ function stopTypewriter(){
 
 function renderLyricsBar(force=false){
   const line=$('#song-line');
-  if(!line)return;
+  if(!line||document.hidden)return;
   const texts=activeCueTexts().filter(Boolean);
   const display=texts.length?texts:['♪ '+(current?label(current):'暂无曲目')];
   const sig=display.join('\u0001');
@@ -269,7 +269,7 @@ function setupDrag(){
     player.style.top=c.y+'px';
     player.style.bottom='auto';
     player.style.right='auto';
-    updateDrawerDirection();
+    player.classList.toggle('drop-down',c.y<250);
   });
   const finish=e=>{
     if(!dragging)return;
@@ -368,7 +368,7 @@ function lyrics(){
 }
 
 function progress(){
-  if(!current)return;
+  if(!current||document.hidden)return;
   const hasDur=audio.duration>0&&Number.isFinite(audio.duration);
   const pct=hasDur?Math.min(100,Math.max(0,audio.currentTime*100/audio.duration)):0;
   const seek=$('#track-seek');
@@ -411,28 +411,28 @@ function draw(){
   const vfCover=$('#vf-cover');
   if(!current){
     if(art){
-      art.src='/static/night.jpg';
+      art.src='/static/disc.webp';
       $('#track-name').textContent='暂无曲目';$('#track-name').title='';
       $('#track-artist').textContent='请在管理后台上传 R2 音乐';
       $('#home-radio .signal').textContent='音乐馆　/　R2 曲库';
     }
-    if(vfCover)vfCover.src='/static/night.jpg';
+    if(vfCover)vfCover.src='/static/disc.webp';
     const now=$('#music-current');
     if(now)now.replaceChildren(el('strong','暂无曲目'));
     syncPlayerVisibility();
     lyrics();state();return;
   }
-  const coverSrc=current.cover||'/static/night.jpg';
+  const coverSrc=current.cover||'/static/disc.webp';
   $('#playing').textContent=label(current);
   $('#playing').title=label(current);
   if(vfCover){
     vfCover.referrerPolicy='no-referrer';
-    vfCover.onerror=()=>{vfCover.onerror=null;vfCover.src='/static/night.jpg'};
-    vfCover.src=coverSrc;
+    vfCover.onerror=()=>{vfCover.onerror=null;vfCover.src='/static/disc.webp'};
+    if(vfCover.getAttribute('src')!==coverSrc)vfCover.src=coverSrc;
   }
   if(art){
-    art.referrerPolicy='no-referrer';art.onerror=()=>{art.onerror=null;art.src='/static/night.jpg'};
-    art.src=coverSrc;
+    art.referrerPolicy='no-referrer';art.onerror=()=>{art.onerror=null;art.src='/static/disc.webp'};
+    if(art.getAttribute('src')!==coverSrc)art.src=coverSrc;
     $('#track-name').textContent=current.title;$('#track-name').title=current.title;
     $('#track-artist').textContent=current.artist||'R2 曲库';
     $('#home-radio .signal').textContent='音乐馆　/　PLAYLIST';
@@ -467,7 +467,7 @@ function start(){
     error();
   });
 }
-function choose(id,resume=true,position=0,auto=false){
+function choose(id,resume=true,position=0,auto=false,deferDraw=false){
   if(!library.has(id))return;
   clearTimers();note.hidden=true;failed=false;
   if(!auto)retry=0;
@@ -477,9 +477,9 @@ function choose(id,resume=true,position=0,auto=false){
     master=true;saveQueue();
   }
   current=library.get(id);from=Number(position)||0;
-  audio.preload=current.url?.startsWith('/')?'metadata':'none';
+  audio.preload='none';
   audio.src=url(current);
-  draw();
+  if(!deferDraw)draw();
   if(resume)start();
   if(dialog.open)showQueue();
 }
@@ -500,6 +500,7 @@ function toggle(id){
 
 audio.onloadedmetadata=()=>{if(from>0&&from<audio.duration)audio.currentTime=from;from=0;progress()};
 audio.ontimeupdate=audio.ondurationchange=progress;
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopTypewriter();save()}else{progress();renderLyricsBar(true)}});
 audio.onplaying=()=>{retry=0;clearTimers();failed=false;note.hidden=true;save();state()};
 audio.onpause=()=>{state();save()};
 audio.onerror=error;
@@ -608,8 +609,8 @@ function gallery(){
     for(const id of visible.slice(0,take)){
       const t=library.get(id),row=el('div','','music-row'),art=el('img',''),names=el('div','','music-names');
       art.alt='';art.loading='lazy';art.referrerPolicy='no-referrer';
-      art.onerror=()=>{art.onerror=null;art.src='/static/night.jpg'};
-      art.src=t.cover||'/static/night.jpg';
+      art.onerror=()=>{art.onerror=null;art.src='/static/disc.webp'};
+      art.src=t.cover||'/static/disc.webp';
       row.dataset.song=id;
       names.append(el('strong',t.title),el('small',t.artist||'R2 曲库'));
       row.append(art,names,button('播放',()=>toggle(id),'song-play'),button('下一首',()=>queueNext(id)));
@@ -685,15 +686,16 @@ async function init(){
   if(initialId){
     // On non-home pages with tracks available, show compact vinyl disc standby if not actively playing yet
     if(!restore&&get('vinylCompact',null)===null)compact=true;
-    choose(initialId,false,restore?last.time:0);
+    choose(initialId,false,restore?last.time:0,false,true);
   }else{
     current=null;
   }
   mount();
 }
-init().catch(()=>info('曲库加载失败，请刷新重试。'));
+let ready=false;
+init().then(()=>{ready=true}).catch(()=>info('曲库加载失败，请刷新重试。'));
 
-// Only intercept public, same-origin navigation while the persistent player is in use.
+// Keep the shell, music library and player mounted across public pages.
 if(!online)return;
 const publicPath=/^\/(?:$|archive\/|article\/\d+\/|about\/|messages\/|explore\/[\w-]+\/|read\/[\w-]+\/|lab\/(?:[\w-]+\/)?)$/;
 let pending,loaded=location.pathname;
@@ -738,7 +740,7 @@ async function visit(target,back=false){
     mount();
     const anchor=document.getElementById(target.hash.slice(1));
     if(anchor)anchor.scrollIntoView();else scrollTo({top:back?history.state?.scroll||0:0,behavior:'instant'});
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('main')?.animate([{opacity:.35},{opacity:1}],{duration:190});
+
   }catch(e){if(!task.signal.aborted)location.assign(target.href)}
 }
 window.blogRandom=async()=>{
@@ -749,7 +751,7 @@ window.blogRandom=async()=>{
   visit(new URL(path,location.origin));
 };
 document.addEventListener('click',e=>{
-  if((!selected&&!history.state?.musicPage)||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  if(!ready||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
   const a=e.target.closest('a[href]');
   if(!a||a.target||a.hasAttribute('download'))return;
   const u=new URL(a.href);
@@ -760,7 +762,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{
   const f=e.target;
-  if(!selected||e.defaultPrevented||f.method!=='get')return;
+  if(!ready||e.defaultPrevented||f.method!=='get')return;
   const u=new URL(f.action);
   if(u.origin!==location.origin||!publicPath.test(u.pathname))return;
   u.search=new URLSearchParams(new FormData(f));if(u.pathname==='/'&&u.searchParams.get('q'))u.pathname='/archive/';

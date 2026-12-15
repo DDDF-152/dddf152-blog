@@ -67,7 +67,7 @@ export function limits(env = {}) {
 
 export async function ensureQuotaTables(db) {
   if (!db || initialized.has(db)) return;
-  for (const sql of SCHEMA) await db.prepare(sql).run();
+  await db.batch(SCHEMA.map(sql => db.prepare(sql)));
   initialized.add(db);
 }
 
@@ -79,11 +79,11 @@ async function getMeter(db, metric, period) {
 async function addMeter(db, metric, period, delta = 1) {
   if (!db || delta <= 0) return 0;
   await ensureQuotaTables(db);
-  await db.prepare(
+  const row = await db.prepare(
     'INSERT INTO quota_meter(metric,period,used,updated) VALUES(?,?,?,unixepoch()) ' +
-    'ON CONFLICT(metric,period) DO UPDATE SET used=used+excluded.used, updated=unixepoch()'
-  ).bind(metric, period, delta).run();
-  return getMeter(db, metric, period);
+    'ON CONFLICT(metric,period) DO UPDATE SET used=used+excluded.used, updated=unixepoch() RETURNING used'
+  ).bind(metric, period, delta).first();
+  return Number(row.used);
 }
 
 export async function isManualTripped(db) {

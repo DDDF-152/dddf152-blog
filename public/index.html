@@ -3,9 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DF_ARCHIVE · DDDF152</title>
 <script>try{document.documentElement.dataset.theme=localStorage.theme||'light'}catch{}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=DotGothic16&family=IBM+Plex+Sans+SC:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="preload" as="font" type="font/woff2" href="/static/fonts/jetbrains-mono-latin-700-normal.woff2" crossorigin>
 <link rel="stylesheet" href="/static/site.css">
 <script defer src="/static/site.js"></script><link rel="stylesheet" href="/static/explore.css">
 
@@ -106,7 +104,7 @@
 </div>
 <div class="radio-body">
 <div class="radio-top">
-<a class="vinyl" href="/explore/music/" aria-label="音乐馆"><img alt="" id="artwork" src="/static/night.jpg"></a>
+<a class="vinyl" href="/explore/music/" aria-label="音乐馆"><img alt="" id="artwork" src="/static/disc.webp"></a>
 <div class="song-info">
 <a class="signal" href="/explore/music/">音乐馆　/　R2 曲库</a>
 <strong id="track-name">暂无曲目</strong>
@@ -168,7 +166,7 @@
 </section>
 </div>
 <div class="desk-status">
-<time id="clock">16:45:45</time>
+<time id="clock">18:28:28</time>
 <span class="uptime-readout"><i></i><b class="px-meta" style="font-weight:normal" data-started="2026-12-14">建站 1 天</b></span>
 <div class="status-links"><a href="/lab/">灵境</a><a href="/random/">随机阅读</a><a href="#articles">浏览文章</a>
 <button type="button" id="home-theme" class="status-theme-btn" aria-label="切换首页昼夜模式"><strong>日间模式</strong><small>切换至夜间</small></button></div>
@@ -212,7 +210,7 @@
 <div class="vf-pill" id="vf-pill">
 <button type="button" class="vf-disc" id="vf-disc" aria-label="展开或收起迷你播放器" title="点击切换展开/收起 · 可拖拽移动">
 <svg class="vf-ring" viewBox="0 0 56 56" aria-hidden="true"><circle class="vf-ring-bg" cx="28" cy="28" r="26"/><circle class="vf-ring-fg" id="vf-ring-fg" cx="28" cy="28" r="26"/></svg>
-<span class="vf-platter"><img id="vf-cover" src="/static/night.jpg" alt="" draggable="false"><i class="vf-spindle" aria-hidden="true"></i></span>
+<span class="vf-platter"><img id="vf-cover" src="/static/disc.webp" alt="" draggable="false"><i class="vf-spindle" aria-hidden="true"></i></span>
 </button>
 <div class="vf-info"><a href="/explore/music/" id="playing"></a><small id="verse"></small></div>
 <div class="vf-actions">
