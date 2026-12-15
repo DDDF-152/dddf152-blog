@@ -1,4 +1,4 @@
-import {playlist,musicStudio,musicUpload,musicFile} from './music.mjs';
+import {musicStudio,musicUpload} from './music.mjs';
 import topics from './topics.mjs';
 import {adminPage} from './moderate.mjs';
 import {studio,uploadImage,uploadedImage,combinedArticles,hasLive} from './writer.mjs';
@@ -48,8 +48,6 @@ async function handle(request,env){
   }
   if(path.startsWith('/api/images/')&&['GET','HEAD'].includes(request.method))
     return uploadedImage(request,env,path);
-  if(path==='/api/music'&&request.method==='GET')return playlist(env);
-  if(path.startsWith('/api/music/file/')&&['HEAD','GET'].includes(request.method))return musicFile(request,env,path);
   const articleRoute=/^\/api\/articles(?:\/(\d+))?$/.exec(path);
   if(articleRoute&&request.method==='GET')return combinedArticles(env,articleRoute[1]?Number(articleRoute[1]):null,articles);
   if(path==='/api/manage/'&&request.method==='GET'){

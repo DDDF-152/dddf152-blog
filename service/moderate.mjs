@@ -69,41 +69,7 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 </section>
 <p id="writing-note" role="status"></p>
 </section>
-<section id="sound-desk">
-<div class="studio-top"><div><div class="label">02 / SOUNDTRACK · R2</div><h2>音乐管理（R2 私有曲库）</h2></div>
-<div class="music-head-actions"><button id="music-quick-add">＋ 添加歌曲</button><button id="music-batch-upload" class="secondary">＋ 批量上传到 R2</button><button id="music-open" class="secondary">管理曲库</button></div></div>
-<input type="file" id="music-multi-files" hidden multiple accept=".mp3,.m4a,.flac,.ogg,.wav">
-<div id="music-pane" hidden>
-<div class="music-tools"><button id="music-new">＋ 添加歌曲</button><a href="/explore/music/" target="_blank" rel="noopener">查看音乐馆 ↗</a><button id="music-purge-r2" class="secondary danger-btn">清空 R2 全部音乐</button></div>
-<section id="music-edit" hidden>
-<h3 id="music-caption"></h3>
-<div class="music-fields">
-<label>歌名 *<input id="music-title" maxlength="180" placeholder="选完音频文件可自动填充"></label><label>歌手 / 作曲者<input id="music-artist" maxlength="200" placeholder="例如：椎名林檎"></label>
-<label>上传本地音频到 R2 * · 最大 60 MB<input type="file" id="music-file" accept=".mp3,.m4a,.flac,.ogg,.wav"></label>
-<label>已上传 R2 音频地址<input id="music-url" maxlength="2048" readonly placeholder="选择本地音频后自动上传到 R2"></label>
-<label>上传封面到 R2 · 最大 5 MB<input type="file" id="music-picture" accept=".png,.jpg,.jpeg,.webp,.gif"></label>
-<label>已上传 R2 封面地址<input id="music-cover" maxlength="2048" readonly placeholder="可选，上传后自动填入"></label>
-<label>排序权重 · 大者靠前<input type="number" id="music-priority" min="-99999" max="99999"></label>
-<label>导入歌词文件<input type="file" id="music-lrc" accept=".lrc,.txt"></label>
-</div>
-<label>歌词 · 支持 LRC 时间轴<textarea id="music-lyrics" maxlength="50000" placeholder="[00:01.20] 第一行歌词"></textarea></label>
-<label><input type="checkbox" id="music-hidden">暂不公开</label>
-<p><small>已移除全部网易云外链，仅托管你上传至 Cloudflare R2 的音频（受 8 GiB 免费熔断保护）。删除歌曲会同步物理释放 R2 空间。</small></p>
-<button id="music-save">保存并上线歌曲</button><button class="secondary" id="music-cancel">取消</button><button class="secondary danger-btn" id="music-remove">移除歌曲并释放 R2</button>
-</section>
-<div id="music-browser">
-<div class="music-tools"><div class="music-scope" role="group" aria-label="曲库状态筛选"><button type="button" data-music-scope="all" aria-pressed="true">全部</button><button type="button" data-music-scope="public" aria-pressed="false">已公开</button><button type="button" data-music-scope="hidden" aria-pressed="false">未公开</button></div><input id="music-filter" type="search" placeholder="搜索歌名或歌手" aria-label="搜索曲库"><span id="music-total"></span></div>
-<div class="batch-bar" id="music-batch" hidden>
-<label class="batch-check"><input type="checkbox" id="music-select-all">全选当前</label>
-<span id="music-selected">已选 0 首</span>
-<button type="button" id="music-batch-show" class="secondary" disabled>批量公开</button>
-<button type="button" id="music-batch-hide" class="secondary" disabled>批量隐藏</button>
-<button type="button" id="music-batch-pin" class="secondary" disabled>批量置顶</button>
-<button type="button" id="music-batch-remove" class="secondary danger-btn" disabled>批量删除并释放 R2</button>
-</div>
-<ul id="music-rows"></ul><button class="secondary" id="music-more">更多歌曲</button></div>
-</div><p role="status" id="music-note"></p></section>
-<div class="label">03 / SYSTEM</div>
+<div class="label">02 / SYSTEM</div>
 <div class="cards">
 <section><b>D1 · 文章与用户</b><strong id="articles"></strong><small id="users"></small></section>
 <section><b>R2 · 静态图片</b><strong id="images"></strong><small>本机导出的图片，不含在线插图</small></section>
@@ -113,7 +79,7 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <button id="sync">同步静态文章和图片</button><button id="refresh" class="secondary">刷新状态</button>
 <small id="mode"></small><p id="op" role="status"></p>
 <section id="quota-box" class="quota-box" hidden>
-<div class="quota-head"><div><div class="label">04 / FREE-TIER GUARD</div><h2 style="margin:2px 0 0;font-size:19px">Cloudflare 免费额度监控与熔断</h2></div><span id="quota-status" class="quota-badge"></span></div>
+<div class="quota-head"><div><div class="label">03 / FREE-TIER GUARD</div><h2 style="margin:2px 0 0;font-size:19px">Cloudflare 免费额度监控与熔断</h2></div><span id="quota-status" class="quota-badge"></span></div>
 <div id="quota-grid" class="quota-grid"></div>
 <div><button id="breaker-toggle" class="secondary"></button><button id="reconcile-r2" class="secondary">校准 R2 实占空间</button><small id="quota-meta"></small></div>
 </section>
@@ -299,4 +265,4 @@ document.querySelector('#logout').onclick=()=>{
   for(const id of ['inbox','people','posts'])byId(id).replaceChildren();
   note.textContent='已退出。';
 };
-</script><script src="/static/desk.js"></script><script src="/static/music-desk.js"></script></html>`;
+</script><script src="/static/desk.js"></script></html>`;

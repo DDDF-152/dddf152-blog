@@ -16,8 +16,7 @@
 <script id="search-index" type="application/json">{}</script>
 <script defer src="/static/published.js"></script>
 <script defer src="/static/responses.js?v=perf1"></script>
-<link rel="stylesheet" href="/static/player.css">
-<script defer src="/static/player.js?v=perf3" data-online></script></head>
+<script defer src="/static/navigation.js?v=1" data-online></script></head>
 <body>
 <header><div class="wrap bar">
 <a class="brand" href="/">
@@ -34,7 +33,7 @@
 
 <details id="explore"><summary>探索</summary><div class="navgrid">
 <a href="/read/chatter/">杂谈</a><a href="/read/moment/">说说</a><a href="/read/daily/">每日选刊</a>
-<a href="/explore/photowall/">照片墙</a><a href="/explore/music/">音乐馆</a><a href="/explore/projects/">项目</a><a href="/explore/friends/">友链</a><a href="/lab/">灵境</a><a href="/messages/">留言</a>
+<a href="/explore/photowall/">照片墙</a><a href="/explore/projects/">项目</a><a href="/explore/friends/">友链</a><a href="/lab/">灵境</a><a href="/messages/">留言</a>
 </div></details>
 <a href="/about/" >关于</a></nav>
 <div class="tools"><button type="button" id="search" aria-label="搜索文章" title="搜索文章"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
@@ -52,42 +51,8 @@
 
 <div class="flow">
 <p>暂无每日选刊。</p></div></section></main>
-<script id="backgrounds" type="application/json">{"day": [], "night": []}</script><script id="tracks" type="application/json">[]</script><script id="announcements" type="application/json">[]</script><script id="pet-lines" type="application/json">["\u613f\u4f60\u4eca\u5929\u8bfb\u5230\u559c\u6b22\u7684\u53e5\u5b50\u3002", "\u7d2f\u4e86\u5c31\u671b\u4e00\u671b\u7a97\u5916\u5427\u3002"]</script>
+<script id="backgrounds" type="application/json">{"day": [], "night": []}</script><script id="announcements" type="application/json">[]</script><script id="pet-lines" type="application/json">["\u613f\u4f60\u4eca\u5929\u8bfb\u5230\u559c\u6b22\u7684\u53e5\u5b50\u3002", "\u7d2f\u4e86\u5c31\u671b\u4e00\u671b\u7a97\u5916\u5427\u3002"]</script>
 <dialog id="lightbox"><form method="dialog"><button>关闭</button></form><img alt=""><div class="actions"><button data-photo-step="-1">上一张</button><span></span><button data-photo-step="1">下一张</button></div></dialog>
-<div id="player" class="vinyl-float" hidden aria-label="悬浮黑胶播放器">
-<div class="vf-drawer" id="vf-drawer" hidden>
-<div class="vf-drawer-head">
-<span class="vf-tag">VINYL // DECK</span>
-<div class="vf-head-actions">
-<button type="button" id="vf-fold" aria-label="收起为迷你黑胶" title="收起为迷你黑胶">─</button>
-<button type="button" id="stop" aria-label="关闭音乐" title="关闭播放器">×</button>
-</div>
-</div>
-<div class="vf-drawer-lyric" id="vf-lyric"></div>
-<div class="vf-seek-row"><time id="vf-elapsed">00:00</time><input id="vf-seek" type="range" min="0" max="100" value="0" step=".1" aria-label="播放进度"><time id="vf-duration">--:--</time></div>
-<div class="vf-drawer-controls">
-<button type="button" id="previous" aria-label="上一首" title="上一首">◀</button>
-<button type="button" id="vf-play-sub" aria-label="播放" title="播放/暂停">▶</button>
-<button type="button" id="next" aria-label="下一首" title="下一首">▶|</button>
-<button type="button" id="order" aria-label="切换播放模式" title="播放模式">顺序</button>
-<button type="button" id="queue-open" aria-label="查看播放队列" title="播放队列">队列</button>
-</div>
-<label class="vf-vol-row"><span class="vf-vol-label">VOL</span><input id="vf-volume" type="range" min="0" max="1" step=".01" value=".65" aria-label="音量"></label>
-</div>
-<div class="vf-pill" id="vf-pill">
-<button type="button" class="vf-disc" id="vf-disc" aria-label="展开或收起迷你播放器" title="点击切换展开/收起 · 可拖拽移动">
-<svg class="vf-ring" viewBox="0 0 56 56" aria-hidden="true"><circle class="vf-ring-bg" cx="28" cy="28" r="26"/><circle class="vf-ring-fg" id="vf-ring-fg" cx="28" cy="28" r="26"/></svg>
-<span class="vf-platter"><img id="vf-cover" src="/static/disc.webp" alt="" draggable="false"><i class="vf-spindle" aria-hidden="true"></i></span>
-</button>
-<div class="vf-info"><a href="/explore/music/" id="playing"></a><small id="verse"></small></div>
-<div class="vf-actions">
-<button type="button" id="vf-play" aria-label="播放" title="播放/暂停"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4v16l13-8Z"/></svg></button>
-<button type="button" id="vf-next" aria-label="下一首" title="下一首"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m6 5 10 7-10 7Zm12 0v14h2V5z"/></svg></button>
-<button type="button" id="vf-expand" aria-label="展开控制台" title="更多控制" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M6 15l6-6 6 6"/></svg></button>
-</div>
-</div>
-<audio preload="none"></audio>
-</div>
 <button id="companion" class="cat" data-size="42" data-interval="0" data-effects="0" aria-label="打开随身工具" title="随身工具 · 可拖动">
 <svg viewBox="0 0 52 52"><path fill="#11294a" stroke="#92dbff" d="M7 23 8 4 21 14Q26 12 31 14L45 4 46 23Q53 45 26 47 0 46 7 23Z"/><g fill="#c8fa32" stroke="none"><ellipse cx="18" cy="28" rx="2.3" ry="4"/><ellipse cx="34" cy="28" rx="2.3" ry="4"/></g><path d="M23 35Q26 39 29 35" stroke="#fff"/></svg>
 </button><output id="bubble" hidden></output>

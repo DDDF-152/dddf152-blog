@@ -1,4 +1,4 @@
-// Register page-local handlers once. Navigation keeps the audio node alive.
+// Register page-local handlers once. Clean up handlers when navigation replaces the page.
 (()=>{
   // Capture the server-rendered index before any page widgets mutate it.
   if(document.querySelector('script[data-online]')&&!location.search&&

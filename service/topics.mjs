@@ -1,1 +1,1 @@
-export default ["board", "friends", "lab-2026-12", "music"];
+export default ["board", "friends", "lab-2026-12"];
