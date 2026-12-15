@@ -1,7 +1,7 @@
 import {musicStudio,musicUpload} from './music.mjs';
 import topics from './topics.mjs';
 import {adminPage} from './moderate.mjs';
-import {photoStudio,studio,uploadImage,uploadedImage,combinedArticles,hasLive} from './writer.mjs';
+import {labMonth,photoStudio,studio,uploadImage,uploadedImage,combinedArticles,hasLive} from './writer.mjs';
 import {onlinePage} from './pages.mjs';
 import {sync,articles,serveImage,flush,deliver,dashboard,userStatement} from './platform.mjs';
 import {allowWorkerRequest,setManualTrip,reconcileR2,isManualTripped} from './quota.mjs';
@@ -43,7 +43,7 @@ async function handle(request,env){
   }
   if(!path.startsWith('/api/')){
     if(!['GET','HEAD'].includes(request.method))return fail('不支持的请求。',405);
-    if(path==='/'||path==='/about/'||path==='/explore/photowall/'||path==='/archive/'||path.startsWith('/article/'))return onlinePage(request,env,url);
+    if(path==='/'||path==='/about/'||/^\/(read|lab|explore)\//.test(path)||path==='/archive/'||path.startsWith('/article/'))return onlinePage(request,env,url);
     return serveImage(request,env);
   }
   if(path.startsWith('/api/images/')&&['GET','HEAD'].includes(request.method))
@@ -141,7 +141,7 @@ async function handle(request,env){
     return result.meta.changes?send({ok:true}):fail('找不到这条留言。',404);
   }
   const topic=url.searchParams.get('topic');
-  if(!allowed.has(topic)&&!(/^article-[1-9]\d{12}$/.test(topic)&&await hasLive(db,Number(topic.slice(8)))))return fail('该页面没有开放互动。',404);
+  if(!allowed.has(topic)&&!await labMonth(db,topic)&&!(/^article-[1-9]\d{12}$/.test(topic)&&await hasLive(db,Number(topic.slice(8)))))return fail('该页面没有开放互动。',404);
   const article=topic.startsWith('article-');
   const token=request.headers.get('X-Reader')||'';
   const reader=/^[a-f0-9]{64}$/.test(token)?await digest(topic+':'+token):null;

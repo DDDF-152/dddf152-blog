@@ -26,6 +26,21 @@ const desk=(()=>{
     if($('post-batch'))$('post-batch').hidden=true;
     $('compose').hidden=false;feedback('');
   }
+  const channel=$('channel'),issue=$('issue'),link=$('external-link'),filter=$('kind-filter');
+  const channels=Object.fromEntries([...channel.options].map(o=>[o.value,o.text]));
+  for(const option of channel.options)filter.append(option.cloneNode(true));
+  function fields(){
+    const external=['projects','friends'].includes(channel.value);
+    $('lab-field').hidden=external;link.hidden=!external;$('issue-field').hidden=channel.value!=='daily';
+    if(channel.value==='daily'&&!issue.value)issue.value=new Date(Date.now()+28800000).toISOString().slice(0,10);
+    title.placeholder=channel.value==='moment'?'标题（留空取正文开头）':external?'网站或项目名称':'写下标题';
+    body.placeholder=external?'简介（选填）':'从这里开始写作… 支持 Markdown 和粘贴图片。';
+  }
+  channel.onchange=()=>{fields();change()};
+  $('in-lab').onchange=link.oninput=issue.oninput=change;
+  filter.onchange=()=>{selectedPosts.clear();renderList()};
+  for(const button of document.querySelectorAll('[data-create]'))button.onclick=()=>{edit({kind:button.dataset.create});title.focus()};
+  const matches=p=>(!filter.value||(p.kind||'article')===filter.value)&&(scope==='all'||(scope==='live'?p.published:!p.published||p.modified));
   const label=p=>p.published?(p.modified?'已发布 · 有修改稿':'已发布'):'草稿';
   function syncPostBatch(visible){
     const bar=$('post-batch');if(!bar)return;
@@ -40,9 +55,9 @@ const desk=(()=>{
   }
   function renderList(){
     const ul=$('manuscripts');ul.replaceChildren();
-    const visible=items.filter(p=>scope==='all'||(scope==='live'?p.published:!p.published||p.modified));
+    const visible=items.filter(matches);
     for(const p of visible){
-      const row=el('li',''),open=el('button',p.title||'未命名草稿');
+      const row=el('li',''),open=el('button',channels[p.kind||'article']+' · '+(p.title||'未命名草稿'));
       const pick=el('input','');pick.type='checkbox';pick.className='row-pick';pick.checked=selectedPosts.has(p.id);
       pick.setAttribute('aria-label','选择 '+(p.title||'未命名草稿'));
       pick.onchange=()=>{if(pick.checked)selectedPosts.add(p.id);else selectedPosts.delete(p.id);syncPostBatch(visible)};
@@ -56,7 +71,7 @@ const desk=(()=>{
     syncPostBatch(visible);
   }
   if($('post-select-all'))$('post-select-all').onchange=e=>{
-    const visible=items.filter(p=>scope==='all'||(scope==='live'?p.published:!p.published||p.modified));
+    const visible=items.filter(matches);
     for(const p of visible){if(e.target.checked)selectedPosts.add(p.id);else selectedPosts.delete(p.id)}
     renderList();
   };
@@ -121,16 +136,19 @@ const desk=(()=>{
     $('preview-toggle').textContent=on?'返回编辑':'预览';
   }
   function update(p){
+    if(p.kind==='moment'&&!title.value&&p.title)title.value=p.title;
     current=p;dirty=false;count();
     $('state').textContent=p.id?label(p)+' · '+new Date(p.updated).toLocaleString('zh-CN'):'新文章';
     $('remove').hidden=!p.id;$('withdraw').hidden=$('visit').hidden=!p.published;
     $('publish').textContent=p.published?'发布更新':'公开发布';
-    if(p.published)$('visit').href='/article/'+p.id+'/';
+    if(p.published)$('visit').href=p.link?'/explore/'+p.kind+'/':'/article/'+p.id+'/';
     else $('visit').removeAttribute('href');
   }
   function edit(p={}){
     release();feedback('');preview(false);$('desk-list').hidden=true;
     work.hidden=false;$('compose').hidden=true;
+    $('in-lab').checked=p.inLab!==false;
+    channel.value=p.kind||'article';issue.value=p.issue||'';link.value=p.link||'';fields();
     title.value=p.title||'';body.value=p.body||'';summary.value=p.summary||'';
     tags.value=p.tags||'';category.value=p.category||'essay';cover=p.cover||'';
     drawCover();update(p);$('studio').scrollIntoView({block:'start'});
@@ -145,7 +163,7 @@ const desk=(()=>{
     }
     task(async()=>{
       const p=await api({action,id:current.id||0,version:current.version||0,title:title.value,
-        body:body.value,category:category.value,tags:tags.value,summary:summary.value,cover});
+        kind:channel.value,inLab:$('in-lab').checked,issue:issue.value,link:link.value.trim(),body:body.value,category:category.value,tags:tags.value,summary:summary.value,cover});
       if(p.deleted){reset();feedback('文章已删除。');await load();return}
       update(p);
       feedback(action==='publish'?'已发布。点击「查看原文」即可阅读。':action==='withdraw'?'已撤回并保留草稿。':

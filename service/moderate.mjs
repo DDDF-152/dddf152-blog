@@ -35,6 +35,12 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 #photos summary{color:#1452cc}#photo-preview{max-width:100%;max-height:220px}
 #photo-list li{display:flex;align-items:center;gap:12px;border-top:1px solid #dce6f4}
 #photo-list img{width:64px;height:54px;object-fit:cover}#photo-list span{flex:1}
+#channels{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+#channels button{margin:0}#channels a{padding:5px;color:#1452cc}
+#photo-queue li{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#photo-queue input{flex:1;min-width:110px;width:130px}
+#photo-queue img{width:54px;height:54px;object-fit:cover}
+#photo-queue small{width:100%}
 </style><link rel="stylesheet" href="/static/desk.css">
 <div class="label">DDDF152　 /　 JOURNAL</div>
 <h1>写作与站点管理</h1>
@@ -44,23 +50,30 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <small>口令只在此页面使用。公开后的回复会随评论一起显示。</small>
 <div id="panel" hidden>
 <details id="photos">
-<summary>＋ 上传照片　/　管理照片墙</summary>
+<summary>＋ 上传照片　/　批量上传与管理</summary>
 <form id="photo-form">
-<small>单张最大 5 MB，支持 JPG、PNG、GIF、WebP。发布后所有人都能查看原图，请留意定位等隐私信息。</small><br>
-<input id="photo-file" type="file" required accept="image/jpeg,image/png,image/gif,image/webp" aria-label="选择照片"><br>
-<img id="photo-preview" hidden alt="照片预览"><br>
+<small>可多选，单张最大 5 MB，支持 JPG、PNG、GIF、WebP。发布后所有人都能查看原图，请留意定位等隐私信息。</small><br>
+<input id="photo-file" multiple type="file" required accept="image/jpeg,image/png,image/gif,image/webp" aria-label="选择照片"><br>
+<ul id="photo-queue"></ul><img id="photo-preview" hidden alt="照片预览"><br>
 <input id="photo-title" maxlength="100" placeholder="照片标题" aria-label="照片标题" required>
-<input id="photo-album" maxlength="40" placeholder="分组（选填）" aria-label="照片分组">
-<textarea id="photo-description" maxlength="300" placeholder="照片说明（选填）" aria-label="照片说明"></textarea>
+<input id="photo-album" maxlength="40" placeholder="统一分组（选填）" aria-label="照片分组">
+<textarea id="photo-description" maxlength="300" placeholder="统一照片说明（选填）" aria-label="照片说明"></textarea>
 <button id="photo-submit">发布到照片墙</button> <a href="/explore/photowall/" target="_blank" rel="noopener">查看照片墙 ↗</a>
 </form>
 <p id="photo-status" role="status"></p>
 <small>重复上传同一张照片会更新其信息。撤下只移除照片墙展示，保留存储文件和文章引用。</small>
 <ul id="photo-list"></ul></details>
 <section id="studio">
-<div class="studio-top"><div><div class="label">01 / WRITING</div><h2>我的文章</h2></div>
+<div class="studio-top"><div><div class="label">01 / WRITING</div><h2>我的创作</h2></div>
 <button id="compose">＋ 写文章</button></div>
-<div id="desk-list"><small id="writing-total"></small><div class="filters"><button data-scope="all" aria-pressed="true">全部</button><button data-scope="draft">草稿</button><button data-scope="live">已发布</button></div>
+<div id="desk-list">
+<div class="label">EXPLORE　/　探索管理</div>
+<div id="channels">
+<button data-create="chatter">＋ 杂谈</button><button data-create="moment">＋ 说说</button>
+<button data-create="daily">＋ 每日选刊</button><button data-create="projects">＋ 项目</button><button data-create="friends">＋ 友链</button>
+<a href="/lab/" target="_blank" rel="noopener">灵境 ↗</a><a href="#moderation">留言审核 ↓</a></div>
+<small>灵境按发布月份展示勾选收录的公开创作。友链申请可在留言审核中查看。</small><br>
+<select id="kind-filter" aria-label="按栏目筛选"><option value="">所有栏目</option></select><small id="writing-total"></small><div class="filters"><button data-scope="all" aria-pressed="true">全部</button><button data-scope="draft">草稿</button><button data-scope="live">已发布</button></div>
 <div class="batch-bar" id="post-batch" hidden>
 <label class="batch-check"><input type="checkbox" id="post-select-all">全选当前</label>
 <span id="post-selected">已选 0 篇</span>
@@ -70,6 +83,10 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <ul id="manuscripts"></ul></div>
 <section id="workspace" hidden>
 <div class="studio-top"><button class="subtle" id="back">← 文章列表</button><small id="state"></small></div>
+<label>发布到 <select id="channel"><option value="article">文章</option><option value="chatter">杂谈</option><option value="moment">说说</option><option value="daily">每日选刊</option><option value="projects">项目</option><option value="friends">友链</option></select></label>
+<label id="lab-field"><input id="in-lab" type="checkbox" checked>收录到灵境</label>
+<label id="issue-field" hidden>选刊日期 <input type="date" id="issue"></label>
+<input id="external-link" type="url" aria-label="站点网址" placeholder="完整网址 https://…" hidden>
 <input id="headline" autocomplete="off" aria-label="文章标题" maxlength="120" placeholder="写下标题">
 <div class="meta-row"><select id="genre" aria-label="分类"><option value="essay">长文</option><option value="book">读书</option><option value="life">随笔</option></select>
 <input id="keywords" autocomplete="off" placeholder="标签，用空格或逗号分隔" aria-label="标签" maxlength="180">
@@ -104,7 +121,7 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <details open><summary>站内通知</summary><ul id="inbox"></ul><button id="read" class="secondary">全部标为已读</button></details>
 <details><summary>本机导出的静态文章</summary><ul id="posts"></ul></details>
 <details><summary>最近互动的读者</summary><ul id="people"></ul></details>
-<h2>评论与留言审核</h2>
+<h2 id="moderation">评论与留言审核</h2>
 <div class="batch-bar" id="msg-batch" hidden>
 <label class="batch-check"><input type="checkbox" id="msg-select-all">全选本页</label>
 <span id="msg-selected">已选 0 条</span>
@@ -274,12 +291,21 @@ async function show(before=''){
 const photoDesk=(()=>{
   const form=byId('photo-form'),file=byId('photo-file'),preview=byId('photo-preview'),msg=byId('photo-status');
   const api=data=>call('',data,'/api/studio/photos');
+  let queue=[];
+  const submit=byId('photo-submit'),title=byId('photo-title');
+  function lock(value){
+    for(const node of form.elements)node.disabled=value;
+    if(!value)for(const row of queue)row.input.disabled=row.done;
+  }
   function clear(){
+    for(const row of queue)URL.revokeObjectURL(row.src);
+    queue=[];byId('photo-queue').replaceChildren();
+    title.hidden=false;title.required=true;title.value='';submit.textContent='发布到照片墙';
     if(preview.src)URL.revokeObjectURL(preview.src);
     preview.removeAttribute('src');preview.hidden=true;
   }
   function reset(){
-    clear();form.reset();byId('photos').open=false;msg.textContent='';
+    clear();lock(false);form.reset();byId('photos').open=false;msg.textContent='';
     byId('photo-list').replaceChildren();byId('photo-submit').disabled=false;
   }
   async function load(){
@@ -302,28 +328,59 @@ const photoDesk=(()=>{
   };
   file.onchange=()=>{
     clear();msg.textContent='';
-    const f=file.files[0];if(!f)return;
-    if(f.size>5242880){msg.textContent='照片超过 5 MB，请压缩后重试。';file.value='';return}
-    preview.src=URL.createObjectURL(f);preview.hidden=false;
-    byId('photo-title').value=f.name.replace(/[.][^.]+$/,'').slice(0,100);
+    const many=file.files.length>1;
+    title.hidden=many;title.required=!many;
+    for(const f of file.files){
+      const src=URL.createObjectURL(f),input=many?el('input',''):title,status=el('small',f.name+' · 待上传');
+      input.maxLength=100;input.value=f.name.replace(/[.][^.]+$/,'').slice(0,100);
+      const img=many?el('img',''):preview;
+      img.src=src;img.hidden=false;
+      if(many){
+        const li=el('li','');input.setAttribute('aria-label',f.name+' 的标题');
+        li.append(img,input,status);byId('photo-queue').append(li);
+      }
+      queue.push({f,src,input,status,done:false});
+    }
+    if(many)submit.textContent='发布 '+queue.length+' 张照片';
   };
   form.onsubmit=async e=>{
     e.preventDefault();
-    const started=session,f=file.files[0],btn=byId('photo-submit');
-    if(!f||btn.disabled)return;
-    const data={action:'publish',title:byId('photo-title').value.trim(),album:byId('photo-album').value,description:byId('photo-description').value};
-    if(!data.title){msg.textContent='请填写标题。';return}
-    btn.disabled=true;msg.textContent='正在上传…';
+    if(!queue.length||submit.disabled)return;
+    const started=session,rows=queue;
+    const album=byId('photo-album').value,description=byId('photo-description').value;
+    lock(true);
     try{
-      const r=await fetch('/api/studio/image',{method:'POST',headers:{Authorization:'Bearer '+key.value.trim(),'Content-Type':f.type},body:f});
-      const result=await r.json();
+      for(const [index,row] of rows.entries()){
+        if(started!==session)return;
+        if(row.done)continue;
+        const {f,input,status}=row;
+        msg.textContent='正在上传 '+(index+1)+' / '+rows.length;
+        status.textContent=f.name+' · 上传中…';
+        try{
+          if(!input.value.trim())throw Error('请填写标题。');
+          if(f.size>5242880)throw Error('超过 5 MB，请压缩后重新选择。');
+          if(!row.url){
+            const r=await fetch('/api/studio/image',{method:'POST',headers:{Authorization:'Bearer '+key.value.trim(),'Content-Type':f.type},body:f});
+            const result=await r.json();
+            if(started!==session)return;
+            if(!r.ok)throw Error(result.error);
+            row.url=result.url;
+          }
+          await api({action:'publish',url:row.url,title:input.value.trim(),album,description});
+          row.done=true;status.textContent=f.name+' · 已发布';
+        }catch(err){row.error=err.message;status.textContent=f.name+' · '+err.message}
+      }
       if(started!==session)return;
-      if(!r.ok)throw Error(result.error);
-      await api({...data,url:result.url});
-      if(file.files[0]===f){clear();form.reset()}
-      msg.textContent='已发布到照片墙。';await load();
-    }catch(err){if(started===session)msg.textContent=err.message}
-    finally{if(started===session)btn.disabled=false}
+      const failed=rows.filter(r=>!r.done).length;
+      if(failed){
+        msg.textContent=rows.length===1?rows[0].error:'已发布 '+(rows.length-failed)+' 张，失败 '+failed+' 张。';
+        submit.textContent='重试失败的 '+failed+' 张';
+      }else{
+        msg.textContent='已发布到照片墙，共 '+rows.length+' 张。';clear();form.reset();
+      }
+      await load();
+    }catch(err){if(started===session)msg.textContent+=' 刷新列表失败，请重新打开照片管理。'}
+    finally{if(started===session)lock(false)}
   };
   return {reset};
 })();
@@ -339,4 +396,4 @@ document.querySelector('#logout').onclick=()=>{
   for(const id of ['inbox','people','posts'])byId(id).replaceChildren();
   note.textContent='已退出。';
 };
-</script><script src="/static/desk.js"></script></html>`;
+</script><script src="/static/desk.js?v=explore1"></script></html>`;

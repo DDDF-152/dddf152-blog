@@ -34,12 +34,19 @@ async function readPublished(db,query,...args){
   }
   catch(e){if(/no such table: (?:main\.)?online_posts/i.test(e.message))return [];throw e}
 }
-export async function livePosts(db,id=null,full=false){
+export async function livePosts(db,id=null,full=false,kind=null){
   const sql='SELECT id,live,published'+(full?',html':'')+' FROM online_posts WHERE live IS NOT NULL '+
-    (id===null?'ORDER BY published DESC,id DESC':'AND id=?');
-  const rows=await readPublished(db,sql,...(id===null?[]:[id-OFFSET]));
-  return rows.map(row=>({...JSON.parse(row.live),id:row.id+OFFSET,author,kind:'article',published:row.published,
+    (id!==null?'AND id=?':(kind?"AND json_extract(live,'$.kind')=? ":'')+'ORDER BY published DESC,id DESC');
+  const rows=await readPublished(db,sql,...(id!==null?[id-OFFSET]:kind?[kind]:[]));
+  return rows.map(row=>({kind:'article',...JSON.parse(row.live),id:row.id+OFFSET,author,published:row.published,
     ...(full?{body:row.html}:{})}));
+}
+export async function labMonth(db,topic){
+  if(!/^lab-20\d\d-(0[1-9]|1[0-2])$/.test(topic))return false;
+  const month=topic.slice(4);
+  if(month===new Date(Date.now()+28800000).toISOString().slice(0,7))return true;
+  const rows=await readPublished(db,"SELECT 1 FROM online_posts WHERE live IS NOT NULL AND COALESCE(json_extract(live,'$.inLab'),1)=1 AND strftime('%Y-%m',published,'+8 hours')=? LIMIT 1",month);
+  return rows.length>0;
 }
 export async function hasLive(db,id){
   return onlineId(id) && (await readPublished(db,'SELECT id FROM online_posts WHERE id=? AND live IS NOT NULL',id-OFFSET)).length===1;
@@ -51,7 +58,7 @@ export async function combinedArticles(env,id,staticArticles){
   }
   const base=await staticArticles(env,id);
   if(id!==null)return base;
-  const posts=await livePosts(env.DB);
+  const posts=(await livePosts(env.DB)).filter(p=>!p.link);
   if(!posts.length)return base;
   const other=base.ok?(await base.json()).items:[];
   return json({items:[...posts,...other].sort((a,b)=>Date.parse(b.published)-Date.parse(a.published))});
@@ -141,7 +148,16 @@ function fields(data){
   if(![title,body,summary,tags,cover].every(v=>typeof v==='string')||!categories.has(category)||
       title.length>120||summary.length>180||tags.length>180||body.length>60000||
       (cover&&!imagePath.test(cover)))return null;
-  return {title:title.trim(),body,category,summary:summary.trim(),tags,cover};
+  const {kind='article',issue='',link=''}=data;
+  if(!['article','chatter','moment','daily','friends','projects'].includes(kind))return null;
+  const external=kind==='projects'||kind==='friends';
+  if(external){
+    if(typeof link!=='string'||link.length>2048||!/^https?:\/\//i.test(link)||!URL.canParse(link))return null;
+  }
+  if(kind==='daily'&&(typeof issue!=='string'||issue&&(!/^\d{4}-\d\d-\d\d$/.test(issue)||!Number.isFinite(Date.parse(issue))||
+    new Date(issue).toISOString().slice(0,10)!==issue)))return null;
+  return {title:title.trim(),body,category,summary:summary.trim(),tags,cover,kind,inLab:!external&&data.inLab!==false,
+    issue:kind==='daily'?issue:'',link:external?new URL(link).href:''};
 }
 function unpack(row){
   return {...JSON.parse(row.draft),id:row.id+OFFSET,version:row.version,published:row.published,
@@ -158,7 +174,7 @@ export async function studio(env,url,post,data){
   const id=post?data.id:Number(url.searchParams.get('id'));
   if(!post && !url.searchParams.has('id')){
     const rows=await db.prepare(`SELECT id,version,updated,published,live_version,
-      json_extract(draft,'$.title') title FROM online_posts ORDER BY updated DESC,id DESC`).all();
+      json_extract(draft,'$.kind') kind,json_extract(draft,'$.title') title FROM online_posts ORDER BY updated DESC,id DESC`).all();
     return json({items:rows.results.map(r=>({...r,id:r.id+OFFSET,modified:r.live_version!==r.version}))});
   }
   if(!post){
@@ -200,10 +216,11 @@ export async function studio(env,url,post,data){
     return row?json(unpack(row)):conflict();
   }
   const draft=fields(data);
-  if(!draft)return error('请检查标题、正文长度和封面格式。');
+  if(!draft)return error('请检查标题、正文、日期和封面。项目及友链需填写完整的 http 或 https 地址。');
   if(!draft.title&&!draft.body.trim())return error('请填写标题或正文。');
   const publish=action==='publish';
-  if(publish&&(!draft.title||!draft.body.trim()))return error('发布前请填写标题和正文。');
+  if(publish&&draft.kind==='moment'&&!draft.title)draft.title=draft.body.trim().slice(0,32);
+  if(publish&&(!draft.title||(!draft.body.trim()&&!draft.link)))return error('发布前请填写标题和正文。');
   const text=JSON.stringify(draft);
   let live=null,html=null;
   if(publish){
@@ -211,7 +228,7 @@ export async function studio(env,url,post,data){
     if(new TextEncoder().encode(html).length>600000)return error('文章格式过于复杂，请拆成两篇。');
     const summary=draft.summary||draft.body.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/[#>*_`\s]+/g,' ').trim().slice(0,110);
     const tags=[...new Set(draft.tags.split(/[，,\s#]+/).filter(Boolean))];
-    live=JSON.stringify({title:draft.title,category:draft.category,summary,tags,cover:draft.cover,
+    live=JSON.stringify({kind:draft.kind,inLab:draft.inLab,issue:draft.issue,link:draft.link,title:draft.title,category:draft.category,summary,tags,cover:draft.cover,
       minutes:Math.max(1,Math.ceil(draft.body.length/400))});
   }
   let stmt;

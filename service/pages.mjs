@@ -1,6 +1,7 @@
 import {photos,livePosts,onlineId} from './writer.mjs';
 import shell,{archiveShell} from './shell.mjs';
 
+const kinds={article:'文章',chatter:'杂谈',moment:'说说',daily:'每日选刊',projects:'项目',friends:'友链'};
 const names={essay:'长文',book:'读书',life:'随笔'};
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=p=>new Date(Date.parse(p.published)+28800000).toISOString().slice(0,10).replaceAll('-','.');
@@ -9,7 +10,7 @@ const cover=(p,cls)=>p.cover?`<img class="${cls}" src="${esc(p.cover)}" alt="" l
 const serial=i=>String(i+1).padStart(3,'0');
 function reader(p){
   const extra=p.tags.map(t=>`<a class="tag-px" href="/archive/?tag=${encodeURIComponent(t)}">#${esc(t)}</a>`).join('')+cover(p,'wide');
-  const values={EXTRA:extra,BODY:p.body,TITLE:esc(p.title),CATEGORY:names[p.category],DATE:date(p),
+  const values={EXTRA:extra,BODY:p.body,TITLE:esc(p.title),CATEGORY:p.kind==='article'?names[p.category]:kinds[p.kind],DATE:date(p),
     ID:p.id,CLASS:p.category,MINUTES:p.minutes};
   return shell.replace(/@@([A-Z]+)@@/g,(_,k)=>values[k]??'');
 }
@@ -31,6 +32,47 @@ function photoSummary(html,latest){
     .replace(/(<a href="\/explore\/photowall\/">照片 )(\d+)/,(_,prefix,n)=>prefix+(Number(n)+latest.total))
     .replace(/<a class="sheet sample-wall"[^>]*>.*?<\/a>/,()=>'<a class="sheet" href="/explore/photowall/"><img src="'+esc(latest.url)+'" alt=""><div class="sheet-copy"><div class="sheet-info">02 // 照片墙</div><h2>'+esc(latest.title)+'</h2></div></a>');
 }
+function stream(html,posts,kind){
+  if(kind==='daily')posts.sort((a,b)=>day(b).localeCompare(day(a)));
+  function day(p){return p.issue||date(p).replaceAll('.','-')}
+  const index={},labels=new Set();
+  const rows=posts.map(p=>{
+    p.tags.forEach(t=>labels.add(t));
+    index[p.id]={title:p.title,summary:p.summary,body:(p.body||'').replace(/<[^>]+>/g,' '),labels:p.tags,kind,category:p.category,day:day(p)};
+    const href='/article/'+p.id+'/';
+    return '<section class="tile" data-entry="'+p.id+'">'+cover(p,'')+'<time>'+day(p)+'</time><h2><a href="'+href+'">'+esc(p.title)+'</a></h2>'+
+      (kind==='moment'?'<div class="prose">'+p.body+'</div>':'<p>'+esc(p.summary)+'</p>')+tags(p)+
+      '<a class="readlink" href="'+href+'">'+(kind==='moment'?'评论与点赞':'阅读全文')+'</a></section>';
+  }).join('');
+  const links=[...labels].map(t=>'<a href="?tag='+encodeURIComponent(t)+'">#'+esc(t)+'</a>').join('');
+  return html.replace(/(<script id="search-index" type="application\/json">)([\s\S]*?)(<\/script>)/,
+    (_,open,old,end)=>open+JSON.stringify({...JSON.parse(old),...index}).replaceAll('<','\\u003c')+end)
+    .replace(/(<div class="(?:flow|masonry)">)\s*(?:<p>暂无[^<]*<\/p>)?/,(_,start)=>start+rows)
+    .replace('</form>',end=>end+(links?'<div class="actions taglist">'+links+'</div>':''));
+}
+function directory(html,items){
+  const rows=items.map(p=>'<section class="tile" data-group="'+esc(p.tags.join(' '))+'">'+cover(p,'')+
+    '<small>'+esc(p.tags.join(' · '))+'</small><h2><a href="'+esc(p.link)+'" target="_blank" rel="noopener noreferrer">'+esc(p.title)+' ↗</a></h2><p>'+esc(p.summary)+'</p></section>').join('');
+  return html.replace(/<div class="tiles">(?:<p>暂时没有匹配的[^<]*<\/p>)?/,()=>'<div class="tiles">'+rows);
+}
+function lab(html,posts,wanted){
+  const now=new Date(Date.now()+28800000).toISOString().slice(0,7);
+  const monthOf=p=>date(p).slice(0,7).replace('.','-');
+  const months=[...new Set([now,...posts.map(monthOf)])].sort().reverse();
+  const month=months.includes(wanted)?wanted:now;
+  const links=months.map(m=>'<a href="/lab/'+m+'/"'+(month===m?' aria-current="true"':'')+'>'+m+'</a>').join('');
+  const rows=posts.filter(p=>monthOf(p)===month).map(p=>'<a href="/article/'+p.id+'/" class="'+p.category+'"><i></i><time>'+date(p).slice(5)+'</time>'+esc(p.title)+'</a>').join('');
+  return html.replace(/<div class="actions taglist">.*?<\/div>/,()=>'<div class="actions taglist">'+links+'</div>')
+    .replace(/\d{4}-\d\d 的留言簿/,month+' 的留言簿').replace(/data-topic="lab-[\d-]+"/,'data-topic="lab-'+month+'"')
+    .replace(/<div id="memory" class="bottles">[\s\S]*?<\/div>/,()=>'<div id="memory" class="bottles">'+(rows||'<p>本月还没有发布内容。</p>')+'</div>');
+}
+function chatter(html,posts){
+  const notes=posts.filter(p=>p.kind==='chatter'),p=notes[0];
+  if(!p)return html;
+  return html.replace(/<a (?:class="is-empty" )?href="\/read\/chatter\/"><strong>(\d+)<\/strong>/,(_,n)=>'<a href="/read/chatter/"><strong>'+(Number(n)+notes.length)+'</strong>')
+    .replace(/(<a href="\/read\/chatter\/">杂谈 )(\d+)/,(_,prefix,n)=>prefix+(Number(n)+notes.length))
+    .replace(/<a class="sheet" href="\/read\/chatter\/">.*?<\/a>/,()=>'<a class="sheet" href="/article/'+p.id+'/">'+cover(p,'')+'<div class="sheet-copy"><div class="sheet-info">03 // 杂谈</div><h2>'+esc(p.title)+'</h2><div class="note-preview"><span class="note-ts">'+date(p)+'</span><p>'+esc(p.summary.slice(0,52))+'</p></div></div></a>');
+}
 function about(html,posts){
   // Keep exported entries (including chatter) alongside public D1 articles.
   const days=new Map();
@@ -39,7 +81,7 @@ function about(html,posts){
       ([row,day])=>({row,day}));
     for(const post of posts){
       const day=date(post);
-      entries.push({day,row:'<a href="/article/'+post.id+'/" class="line"><time>'+day+'</time>文章　'+esc(post.title)+'</a>'});
+      entries.push({day,row:'<a href="/article/'+post.id+'/" class="line"><time>'+day+'</time>'+kinds[post.kind]+'　'+esc(post.title)+'</a>'});
     }
     for(const {day} of entries)days.set(day,(days.get(day)||0)+1);
     return entries.sort((a,b)=>b.day.localeCompare(a.day)).map(e=>e.row).join('');
@@ -51,7 +93,7 @@ function about(html,posts){
     return '<i class="h'+Math.min(n,4)+'" title="'+day+' · '+n+' 条"></i>';
   });
   return result.replace(/<div class="heat">[\s\S]*?<\/div>/,()=>'<div class="heat">'+cells.join('')+'</div>')
-    .replace(/(<a href="\/archive\/\?kind=article">文章 )(\d+)/,(_,label,n)=>label+(Number(n)+posts.length));
+    .replace(/(<a href="\/archive\/\?kind=article">文章 )(\d+)/,(_,label,n)=>label+(Number(n)+posts.filter(p=>p.kind==='article').length));
 }
 function home(html,posts){
   // Reuse this request's public D1 rows; searches still request a fresh full index.
@@ -62,6 +104,8 @@ function home(html,posts){
       html=html.replace('</head>',()=>'<script id="initial-archive" type="application/json">'+payload+'</script></head>');
     }
   }
+  posts=posts.filter(p=>p.kind==='article');
+  if(!posts.length)return html;
   const first=posts[0];
   const feature=`<section class="deck feature" aria-label="最新文章"><a class="sheet" href="/article/${first.id}/">
     ${cover(first,'')}<div class="sheet-copy"><div class="sheet-info"><span>01 // 最新文章</span>
@@ -84,7 +128,7 @@ function archive(html,posts){
     extra[p.id]={title:p.title,kind:p.kind,category:p.category,year:date(p).slice(0,4),summary:p.summary,
       labels:p.tags,cover:p.cover,day:'',body:(p.body||'').replace(/<[^>]+>/g,' ')};
     return `<a href="/article/${p.id}/" data-entry="${p.id}" class="line"><span class="arch-idx">${serial(i)}</span>
-      <time>${date(p)}</time> <small>文章</small> <strong>${esc(p.title)}</strong>${tags(p)}</a>`;
+      <time>${date(p)}</time> <small>${kinds[p.kind]}</small> <strong>${esc(p.title)}</strong>${tags(p)}</a>`;
   }).join('');
   const links=[...counts].map(([t,n])=>`<a href="?tag=${encodeURIComponent(t)}">#${esc(t)} · ${n}</a>`).join('');
   return html.replace(/(<script id="search-index" type="application\/json">)([\s\S]*?)(<\/script>)/,
@@ -101,21 +145,30 @@ export async function onlinePage(request,env,url){
     const [post]=await livePosts(env.DB,Number(match[1]),true);
     return post?response(reader(post)):response('<meta charset="utf-8"><p>文章未公开或已移除。</p><a href="/archive/">返回归档</a>',404);
   }
+  const section=/^\/(?:read\/(chatter|daily|moment)|explore\/(projects|friends))\/$/.exec(url.pathname);
+  const memory=/^\/lab\/(?:(\d{4}-\d\d)\/)?$/.exec(url.pathname);
   const wall=url.pathname==='/explore/photowall/';
   const isAbout=url.pathname==='/about/';
   const isArchive=url.pathname==='/archive/';
   try{
     const [file,posts,pictures]=await Promise.all([
-      env.ASSETS.fetch(new Request(url.origin+url.pathname,{method:request.method})),
-      wall?[]:livePosts(env.DB,null,isArchive&&!!url.searchParams.get('q')),
-      isArchive?[]:photos(env.DB,wall?'all':'summary')
+      env.ASSETS.fetch(new Request(url.origin+(memory?'/lab/':url.pathname),{method:request.method})),
+      wall?[]:livePosts(env.DB,null,!!section?.[1]||isArchive&&!!url.searchParams.get('q'),section?.[1]||section?.[2]),
+      isArchive||section||memory?[]:photos(env.DB,wall?'all':'summary')
     ]);
-    if((!isAbout&&!posts.length&&!pictures.length)||!file.ok||request.method==='HEAD')return file;
+    if((!memory&&!isAbout&&!posts.length&&!pictures.length)||!file.ok||request.method==='HEAD')return file;
     const html=await file.text();
     if(wall)return response(photoWall(html,pictures));
-    const page=photoSummary(html,pictures[0]);
-    if(isAbout)return response(about(page,posts));
-    return response(posts.length?(isArchive?archive:home)(page,posts):page);
+    if(section){
+      const items=posts.filter(p=>p.kind===(section[1]||section[2]));
+      if(!items.length)return response(html);
+      return response(section[1]?stream(html,items,section[1]):directory(html,items));
+    }
+    const writing=posts.filter(p=>!p.link);
+    if(memory)return response(lab(html,writing.filter(p=>p.inLab!==false),memory[1]));
+    const page=chatter(photoSummary(html,pictures[0]),writing);
+    if(isAbout)return response(about(page,writing));
+    return response(writing.length?(isArchive?archive:home)(page,writing):page);
   }catch(err){console.warn('Using static index fallback',err.name)}
   return env.ASSETS.fetch(request);
 }
