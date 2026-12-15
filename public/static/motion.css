@@ -46,31 +46,81 @@ main{
   animation:vt-ink-reveal .44s cubic-bezier(.22,1,.36,1) both;
   z-index:2;
 }
+/* 6 Randomized LeiBox-Inspired View Transition Modes */
+html[data-vt-mode=blinds]::view-transition-new(page-main){
+  animation:vt-blinds-reveal .42s cubic-bezier(.22,1,.36,1) both;
+}
+html[data-vt-mode=prism]::view-transition-new(page-main){
+  animation:vt-prism-reveal .44s cubic-bezier(.22,1,.36,1) both;
+}
+html[data-vt-mode=iris]::view-transition-new(page-main){
+  animation:vt-iris-reveal .44s cubic-bezier(.16,1,.3,1) both;
+}
+html[data-vt-mode=strata]::view-transition-new(page-main){
+  animation:vt-strata-reveal .4s cubic-bezier(.22,1,.36,1) both;
+}
+html[data-vt-mode=flood][data-vt-edge=top]::view-transition-new(page-main){
+  animation:vt-flood-top .42s cubic-bezier(.22,1,.36,1) both;
+}
+html[data-vt-mode=flood][data-vt-edge=bottom]::view-transition-new(page-main){
+  animation:vt-flood-bottom .42s cubic-bezier(.22,1,.36,1) both;
+}
+html[data-vt-mode=flood][data-vt-edge=left]::view-transition-new(page-main){
+  animation:vt-flood-left .42s cubic-bezier(.22,1,.36,1) both;
+}
+html[data-vt-mode=flood][data-vt-edge=right]::view-transition-new(page-main){
+  animation:vt-flood-right .42s cubic-bezier(.22,1,.36,1) both;
+}
 html.vt-back::view-transition-new(page-main){
   animation:vt-back-reveal .36s cubic-bezier(.22,1,.36,1) both;
 }
+
 @keyframes vt-page-out{
   from{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
   to{opacity:0;transform:translate3d(0,-8px,0) scale(.988);filter:blur(2px)}
 }
 @keyframes vt-ink-reveal{
-  0%{
-    clip-path:circle(0% at var(--vt-x,50vw) var(--vt-y,38vh));
-    opacity:.86;
-    filter:saturate(1.12);
-  }
-  100%{
-    clip-path:circle(155% at var(--vt-x,50vw) var(--vt-y,38vh));
-    opacity:1;
-    filter:saturate(1);
-  }
+  0%{clip-path:circle(0% at var(--vt-x,50vw) var(--vt-y,38vh));opacity:.86;filter:saturate(1.12)}
+  100%{clip-path:circle(155% at var(--vt-x,50vw) var(--vt-y,38vh));opacity:1;filter:saturate(1)}
+}
+@keyframes vt-blinds-reveal{
+  0%{clip-path:inset(0 0 100% 0);opacity:.9;transform:translate3d(0,-10px,0)}
+  100%{clip-path:inset(0 0 0 0);opacity:1;transform:translate3d(0,0,0)}
+}
+@keyframes vt-prism-reveal{
+  0%{clip-path:polygon(0 0,0 0,-28% 100%,-28% 100%);filter:saturate(1.18)}
+  100%{clip-path:polygon(0 0,130% 0,102% 100%,-28% 100%);filter:saturate(1)}
+}
+@keyframes vt-iris-reveal{
+  0%{clip-path:polygon(50% 50%,50% 50%,50% 50%,50% 50%);opacity:.9;transform:scale(1.02)}
+  100%{clip-path:polygon(50% -70%,170% 50%,50% 170%,-70% 50%);opacity:1;transform:scale(1)}
+}
+@keyframes vt-strata-reveal{
+  0%{opacity:0;transform:translate3d(14px,0,0) scale(.994);filter:blur(3px)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+}
+@keyframes vt-flood-top{
+  0%{clip-path:inset(0 0 100% 0);opacity:.92}
+  100%{clip-path:inset(0 0 0 0);opacity:1}
+}
+@keyframes vt-flood-bottom{
+  0%{clip-path:inset(100% 0 0 0);opacity:.92}
+  100%{clip-path:inset(0 0 0 0);opacity:1}
+}
+@keyframes vt-flood-left{
+  0%{clip-path:inset(0 100% 0 0);opacity:.92}
+  100%{clip-path:inset(0 0 0 0);opacity:1}
+}
+@keyframes vt-flood-right{
+  0%{clip-path:inset(0 0 0 100%);opacity:.92}
+  100%{clip-path:inset(0 0 0 0);opacity:1}
 }
 @keyframes vt-back-reveal{
   from{opacity:0;transform:translate3d(0,10px,0) scale(.992);filter:blur(2px)}
   to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
 }
 
-/* Chromatic Klein-Blue × Acid-Lime Wave Ring Overlay (distortion-waves inspired) */
+/* Multi-Mode Optical Transition Overlay Stage */
 .vt-wave-stage{
   position:fixed;
   inset:0;
@@ -78,6 +128,7 @@ html.vt-back::view-transition-new(page-main){
   z-index:998;
   overflow:hidden;
 }
+/* Mode 1: Ink Wave Rings */
 .vt-wave-ring{
   position:absolute;
   left:var(--wx,50vw);
@@ -107,6 +158,139 @@ html.vt-back::view-transition-new(page-main){
   0%{transform:scale(.6);opacity:.92}
   55%{opacity:.5}
   100%{transform:scale(72);opacity:0}
+}
+
+/* Mode 2: Window-Shade Vertical Blinds */
+.vt-blinds{
+  position:absolute;
+  inset:0;
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+}
+.vt-blind{
+  background:linear-gradient(180deg,rgba(0,47,167,.24) 0%,rgba(9,15,30,.18) 85%,rgba(204,255,0,.45) 100%);
+  border-right:1px solid rgba(255,255,255,.12);
+  transform-origin:top center;
+  will-change:transform,opacity;
+  animation:vt-blind-lift .46s cubic-bezier(.22,1,.36,1) var(--d,0ms) forwards;
+}
+@keyframes vt-blind-lift{
+  0%{transform:scaleY(1);opacity:.95}
+  100%{transform:scaleY(0);opacity:0}
+}
+
+/* Mode 3: Diagonal Chromatic Prism Blade */
+.vt-prism-blade{
+  position:absolute;
+  top:-25%;
+  bottom:-25%;
+  left:-40%;
+  width:38%;
+  transform:skewX(-22deg) translateX(0);
+  background:linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0,47,167,.36) 28%,
+    rgba(46,104,255,.28) 56%,
+    rgba(204,255,0,.68) 78%,
+    rgba(255,43,120,.26) 86%,
+    transparent 100%
+  );
+  will-change:transform,opacity;
+  animation:vt-prism-sweep .52s cubic-bezier(.22,1,.36,1) forwards;
+}
+@keyframes vt-prism-sweep{
+  0%{transform:skewX(-22deg) translateX(0);opacity:.95}
+  75%{opacity:.8}
+  100%{transform:skewX(-22deg) translateX(460%);opacity:0}
+}
+
+/* Mode 4: Geometric Diamond Iris Shutter */
+.vt-iris-frame{
+  position:absolute;
+  left:var(--wx,50vw);
+  top:var(--wy,45vh);
+  width:42px;
+  height:42px;
+  margin:-21px 0 0 -21px;
+  border:2px solid var(--lime);
+  box-shadow:0 0 0 3px rgba(0,47,167,.38),0 0 28px rgba(0,47,167,.32);
+  will-change:transform,opacity;
+  animation:vt-iris-pop .56s cubic-bezier(.16,1,.3,1) forwards;
+}
+.vt-iris-frame.vt-iris-inner{
+  border-color:var(--blue);
+  box-shadow:0 0 0 2px rgba(204,255,0,.35);
+  animation-delay:.04s;
+  animation-duration:.62s;
+}
+@keyframes vt-iris-pop{
+  0%{transform:rotate(0deg) scale(.5);opacity:.95}
+  50%{opacity:.58}
+  100%{transform:rotate(90deg) scale(42);opacity:0}
+}
+
+/* Mode 5: Horizontal Strata Glass Bands */
+.vt-strata{
+  position:absolute;
+  inset:0;
+  display:grid;
+  grid-template-rows:repeat(4,1fr);
+}
+.vt-stratum{
+  background:linear-gradient(90deg,rgba(0,47,167,.22),rgba(0,47,167,.08) 60%,rgba(204,255,0,.34));
+  border-bottom:1px solid rgba(46,104,255,.22);
+  will-change:transform,opacity;
+  animation:vt-stratum-slide .44s cubic-bezier(.22,1,.36,1) var(--d,0ms) forwards;
+}
+.vt-stratum:nth-child(even){
+  background:linear-gradient(270deg,rgba(0,47,167,.24),rgba(0,47,167,.08) 60%,rgba(204,255,0,.34));
+  animation-name:vt-stratum-slide-rev;
+}
+@keyframes vt-stratum-slide{
+  0%{transform:translateX(0);opacity:.9}
+  100%{transform:translateX(105%);opacity:0}
+}
+@keyframes vt-stratum-slide-rev{
+  0%{transform:translateX(0);opacity:.9}
+  100%{transform:translateX(-105%);opacity:0}
+}
+
+/* Mode 6: Directional Edge Liquid Flood Wave */
+.vt-flood-edge{
+  position:absolute;
+  inset:0;
+  will-change:transform,opacity;
+}
+.vt-flood-edge[data-edge=top]{
+  background:linear-gradient(180deg,rgba(0,47,167,.3),rgba(46,104,255,.12) 70%,var(--lime) 98%,transparent);
+  transform-origin:top center;
+  animation:vt-flood-edge-y .48s cubic-bezier(.22,1,.36,1) forwards;
+}
+.vt-flood-edge[data-edge=bottom]{
+  background:linear-gradient(0deg,rgba(0,47,167,.3),rgba(46,104,255,.12) 70%,var(--lime) 98%,transparent);
+  transform-origin:bottom center;
+  animation:vt-flood-edge-y .48s cubic-bezier(.22,1,.36,1) forwards;
+}
+.vt-flood-edge[data-edge=left]{
+  background:linear-gradient(90deg,rgba(0,47,167,.3),rgba(46,104,255,.12) 70%,var(--lime) 98%,transparent);
+  transform-origin:left center;
+  animation:vt-flood-edge-x .48s cubic-bezier(.22,1,.36,1) forwards;
+}
+.vt-flood-edge[data-edge=right]{
+  background:linear-gradient(270deg,rgba(0,47,167,.3),rgba(46,104,255,.12) 70%,var(--lime) 98%,transparent);
+  transform-origin:right center;
+  animation:vt-flood-edge-x .48s cubic-bezier(.22,1,.36,1) forwards;
+}
+@keyframes vt-flood-edge-y{
+  0%{transform:scaleY(.22);opacity:.92}
+  55%{transform:scaleY(1);opacity:.42}
+  100%{transform:scaleY(1.04);opacity:0}
+}
+@keyframes vt-flood-edge-x{
+  0%{transform:scaleX(.22);opacity:.92}
+  55%{transform:scaleX(1);opacity:.42}
+  100%{transform:scaleX(1.04);opacity:0}
 }
 
 /* Top Optical Navigation Progress Beam */
@@ -240,9 +424,9 @@ header nav.has-fluid-pill [aria-current]:after{
   background:
     radial-gradient(
       340px circle at var(--mx,50%) var(--my,50%),
-      rgba(255,255,255,.22) 0%,
-      rgba(204,255,0,.11) 24%,
-      rgba(0,47,167,.09) 48%,
+      var(--sh-core,rgba(255,255,255,.22)) 0%,
+      var(--sh-mid,rgba(204,255,0,.11)) 24%,
+      var(--sh-edge,rgba(0,47,167,.09)) 48%,
       transparent 72%
     );
   mix-blend-mode:screen;
@@ -252,9 +436,9 @@ header nav.has-fluid-pill [aria-current]:after{
   background:
     radial-gradient(
       320px circle at var(--mx,50%) var(--my,50%),
-      rgba(255,255,255,.34) 0%,
-      rgba(204,255,0,.13) 26%,
-      rgba(0,47,167,.07) 52%,
+      var(--sh-core,rgba(255,255,255,.34)) 0%,
+      var(--sh-mid,rgba(204,255,0,.13)) 26%,
+      var(--sh-edge,rgba(0,47,167,.07)) 52%,
       transparent 74%
     );
 }

@@ -8,11 +8,49 @@
   if (window.blogTransition) return;
 
   const VT_KEY = 'journal.vt';
+  const VT_BAG_KEY = 'journal.vtBag';
+  const VT_MODES = ['ink', 'blinds', 'prism', 'iris', 'strata', 'flood'];
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   let activeVT = null;
   let lastOrigin = null;
+  let lastPicked = { mode: 'ink', edge: 'top' };
   let handlingSpa = false;
+
+  // Shuffle-bag picker: cycles through all 6 transition modes with zero back-to-back repeats
+  function pickMode() {
+    let state = { bag: [], last: '' };
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(VT_BAG_KEY) || 'null');
+      if (saved && Array.isArray(saved.bag)) state = saved;
+    } catch {}
+    let bag = state.bag.filter(m => VT_MODES.includes(m));
+    if (!bag.length) {
+      bag = VT_MODES.slice();
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      if (state.last && bag[0] === state.last && bag.length > 1) {
+        const swapIdx = 1 + Math.floor(Math.random() * (bag.length - 1));
+        [bag[0], bag[swapIdx]] = [bag[swapIdx], bag[0]];
+      }
+    }
+    const mode = bag.shift();
+    try { sessionStorage.setItem(VT_BAG_KEY, JSON.stringify({ bag, last: mode })); } catch {}
+    return mode;
+  }
+
+  function pickEdge(pt) {
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+    const dists = [
+      ['top', pt.y / h],
+      ['bottom', (h - pt.y) / h],
+      ['left', pt.x / w],
+      ['right', (w - pt.x) / w],
+    ].sort((a, b) => a[1] - b[1]);
+    return dists[0][0];
+  }
 
   function resolveOrigin(origin, el) {
     if (origin && Number.isFinite(origin.x) && Number.isFinite(origin.y) && (origin.x > 0 || origin.y > 0)) {
@@ -30,80 +68,139 @@
     return { x: Math.round(innerWidth * 0.5), y: Math.round(innerHeight * 0.36) };
   }
 
-  function recordOrigin(origin, el, persist = true) {
+  function recordOrigin(origin, el, persist = true, forcedMode = null, forcedEdge = null) {
     const pt = resolveOrigin(origin, el);
+    const mode = forcedMode || pickMode();
+    const edge = forcedEdge || pickEdge(pt);
     lastOrigin = pt;
+    lastPicked = { mode, edge };
     const root = document.documentElement;
     root.style.setProperty('--vt-x', pt.x + 'px');
     root.style.setProperty('--vt-y', pt.y + 'px');
+    root.dataset.vtMode = mode;
+    root.dataset.vtEdge = edge;
     if (persist) {
-      try { sessionStorage.setItem(VT_KEY, JSON.stringify({ x: pt.x, y: pt.y, t: Date.now() })); } catch {}
+      try { sessionStorage.setItem(VT_KEY, JSON.stringify({ x: pt.x, y: pt.y, m: mode, e: edge, t: Date.now() })); } catch {}
     }
-    return pt;
+    return { ...pt, mode, edge };
   }
 
-  function spawnWave(origin) {
+  function spawnWave(origin, mode, edge) {
     if (reduced()) return;
     const pt = resolveOrigin(origin || lastOrigin);
+    const m = mode || lastPicked.mode || 'ink';
+    const e = edge || lastPicked.edge || pickEdge(pt);
     document.querySelectorAll('.vt-wave-stage,.vt-top-beam').forEach(n => n.remove());
 
     const stage = document.createElement('div');
     stage.className = 'vt-wave-stage';
     stage.setAttribute('aria-hidden', 'true');
 
-    const r1 = document.createElement('i');
-    r1.className = 'vt-wave-ring';
-    r1.style.setProperty('--wx', pt.x + 'px');
-    r1.style.setProperty('--wy', pt.y + 'px');
-
-    const r2 = document.createElement('i');
-    r2.className = 'vt-wave-ring vt-wave-echo';
-    r2.style.setProperty('--wx', pt.x + 'px');
-    r2.style.setProperty('--wy', pt.y + 'px');
-
-    stage.append(r1, r2);
+    if (m === 'blinds') {
+      const wrap = document.createElement('div');
+      wrap.className = 'vt-blinds';
+      for (let i = 0; i < 5; i++) {
+        const b = document.createElement('i');
+        b.className = 'vt-blind';
+        b.style.setProperty('--d', (i * 34) + 'ms');
+        wrap.append(b);
+      }
+      stage.append(wrap);
+    } else if (m === 'prism') {
+      const blade = document.createElement('i');
+      blade.className = 'vt-prism-blade';
+      stage.append(blade);
+    } else if (m === 'iris') {
+      const f1 = document.createElement('i');
+      f1.className = 'vt-iris-frame';
+      f1.style.setProperty('--wx', pt.x + 'px');
+      f1.style.setProperty('--wy', pt.y + 'px');
+      const f2 = document.createElement('i');
+      f2.className = 'vt-iris-frame vt-iris-inner';
+      f2.style.setProperty('--wx', pt.x + 'px');
+      f2.style.setProperty('--wy', pt.y + 'px');
+      stage.append(f1, f2);
+    } else if (m === 'strata') {
+      const wrap = document.createElement('div');
+      wrap.className = 'vt-strata';
+      for (let i = 0; i < 4; i++) {
+        const s = document.createElement('i');
+        s.className = 'vt-stratum';
+        s.style.setProperty('--d', (i * 38) + 'ms');
+        wrap.append(s);
+      }
+      stage.append(wrap);
+    } else if (m === 'flood') {
+      const f = document.createElement('i');
+      f.className = 'vt-flood-edge';
+      f.dataset.edge = e;
+      stage.append(f);
+    } else {
+      const r1 = document.createElement('i');
+      r1.className = 'vt-wave-ring';
+      r1.style.setProperty('--wx', pt.x + 'px');
+      r1.style.setProperty('--wy', pt.y + 'px');
+      const r2 = document.createElement('i');
+      r2.className = 'vt-wave-ring vt-wave-echo';
+      r2.style.setProperty('--wx', pt.x + 'px');
+      r2.style.setProperty('--wy', pt.y + 'px');
+      stage.append(r1, r2);
+    }
 
     const beam = document.createElement('div');
     beam.className = 'vt-top-beam';
     beam.setAttribute('aria-hidden', 'true');
 
     document.body.append(stage, beam);
-    setTimeout(() => { stage.remove(); beam.remove(); }, 700);
+    setTimeout(() => { stage.remove(); beam.remove(); }, 720);
   }
 
-  function revealMain() {
+  function revealFrames(mode, edge, idx) {
+    if (mode === 'blinds') return [{ opacity: 0, transform: 'translate3d(0,-12px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
+    if (mode === 'prism') return [{ opacity: 0, transform: 'translate3d(-16px,4px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
+    if (mode === 'iris') return [{ opacity: 0, transform: 'scale(.975)' }, { opacity: 1, transform: 'scale(1)' }];
+    if (mode === 'strata') {
+      const dir = idx % 2 === 0 ? -14 : 14;
+      return [{ opacity: 0, transform: `translate3d(${dir}px,0,0)` }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
+    }
+    if (mode === 'flood') {
+      const map = {
+        top: 'translate3d(0,-14px,0)',
+        bottom: 'translate3d(0,14px,0)',
+        left: 'translate3d(-16px,0,0)',
+        right: 'translate3d(16px,0,0)',
+      };
+      return [{ opacity: 0, transform: map[edge] || 'translate3d(0,12px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
+    }
+    return [{ opacity: 0, transform: 'translate3d(0,12px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }];
+  }
+
+  function revealMain(mode, edge) {
     if (reduced()) return;
     const main = document.querySelector('main');
     if (!main || typeof main.animate !== 'function') return;
+    const m = mode || lastPicked.mode || 'ink';
+    const e = edge || lastPicked.edge || 'top';
     const targets = [
       ...main.querySelectorAll(
         ':scope > .hero, :scope > .dashboard > .home-pair, :scope > .dashboard > .voice-strip, :scope > .dashboard > .home-grid, :scope > .listing, :scope > .subpage > h1, :scope > .subpage > .findrow, :scope > .subpage > .timeline, :scope > .subpage > .tiles > .tile, :scope > article.panel, :scope > section.panel'
       ),
     ].slice(0, 6);
     if (!targets.length) {
-      main.animate(
-        [{ opacity: 0.4, transform: 'translate3d(0,10px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }],
-        { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }
-      );
+      main.animate(revealFrames(m, e, 0), { duration: 310, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
       return;
     }
     targets.forEach((el, idx) => {
-      el.animate(
-        [
-          { opacity: 0, transform: 'translate3d(0,12px,0)' },
-          { opacity: 1, transform: 'translate3d(0,0,0)' },
-        ],
-        {
-          duration: 320,
-          delay: idx * 34,
-          easing: 'cubic-bezier(.22,1,.36,1)',
-          fill: 'backwards',
-        }
-      );
+      el.animate(revealFrames(m, e, idx), {
+        duration: 330,
+        delay: idx * 34,
+        easing: 'cubic-bezier(.22,1,.36,1)',
+        fill: 'backwards',
+      });
     });
   }
 
-  // Capture click origin on ANY same-origin page link so both MPA and SPA transitions radiate from exact press point
+  // Capture click origin + draw next randomized mode for any same-origin page link
   document.addEventListener('click', e => {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = e.target.closest('a[href]');
@@ -112,8 +209,8 @@
     try { u = new URL(a.href, location.href); } catch { return; }
     if (u.origin !== location.origin) return;
     if (u.pathname === location.pathname && u.search === location.search) return;
-    const pt = recordOrigin({ x: e.clientX, y: e.clientY }, a, true);
-    if (!reduced()) spawnWave(pt);
+    const picked = recordOrigin({ x: e.clientX, y: e.clientY }, a, true);
+    if (!reduced()) spawnWave(picked, picked.mode, picked.edge);
   }, true);
 
   // Clean up any leftover classes when returning via browser bfcache
@@ -127,7 +224,18 @@
     spawnWave,
     reveal: revealMain,
     async swap(commit, origin, back = false) {
-      const pt = recordOrigin(origin || lastOrigin, null, false);
+      // Reuse the freshly picked mode from the click handler if within 300ms, otherwise draw a fresh mode
+      let stored = null;
+      try { stored = JSON.parse(sessionStorage.getItem(VT_KEY) || 'null'); } catch {}
+      const fresh = stored && Date.now() - stored.t < 400;
+      const picked = recordOrigin(
+        origin || lastOrigin,
+        null,
+        false,
+        fresh ? stored.m : null,
+        fresh ? stored.e : null
+      );
+      try { sessionStorage.removeItem(VT_KEY); } catch {}
       const root = document.documentElement;
       if (reduced()) {
         commit();
@@ -144,8 +252,8 @@
             commit();
           });
           try { await vt.updateCallbackDone; } catch {}
-          if (!back) spawnWave(pt);
-          revealMain();
+          if (!back) spawnWave(picked, picked.mode, picked.edge);
+          revealMain(picked.mode, picked.edge);
           vt.finished.finally(() => {
             if (activeVT === vt) activeVT = null;
             root.classList.remove('vt-back');
@@ -155,8 +263,8 @@
           await new Promise(r => setTimeout(r, 145));
           commit();
           root.classList.remove('vt-fallback-out', 'vt-back');
-          if (!back) spawnWave(pt);
-          revealMain();
+          if (!back) spawnWave(picked, picked.mode, picked.edge);
+          revealMain(picked.mode, picked.edge);
         }
       } finally {
         handlingSpa = false;
@@ -169,11 +277,13 @@
         stored = JSON.parse(sessionStorage.getItem(VT_KEY) || 'null');
         sessionStorage.removeItem(VT_KEY);
       } catch {}
-      if (stored && Date.now() - stored.t < 4000) {
-        recordOrigin(stored, null, false);
-        spawnWave(stored);
+      if (stored && Date.now() - stored.t < 4500) {
+        const picked = recordOrigin(stored, null, false, stored.m, stored.e);
+        spawnWave(picked, picked.mode, picked.edge);
+        revealMain(picked.mode, picked.edge);
+      } else {
+        revealMain('ink', 'top');
       }
-      revealMain();
     },
   };
 })();
@@ -377,7 +487,19 @@ window.blogPage((signal) => {
       if (!raf) raf = requestAnimationFrame(tick);
     }
 
+    const SHEEN_TONES = [
+      ['rgba(255,255,255,.32)', 'rgba(204,255,0,.14)', 'rgba(0,47,167,.10)'],
+      ['rgba(220,238,255,.34)', 'rgba(46,104,255,.15)', 'rgba(0,200,255,.09)'],
+      ['rgba(255,255,255,.28)', 'rgba(0,200,255,.12)', 'rgba(255,43,120,.08)'],
+    ];
     for (const s of states) {
+      s.card.addEventListener('pointerenter', e => {
+        if (e.pointerType === 'touch' || reduced()) return;
+        const tone = SHEEN_TONES[Math.floor(Math.random() * SHEEN_TONES.length)];
+        s.sheen.style.setProperty('--sh-core', tone[0]);
+        s.sheen.style.setProperty('--sh-mid', tone[1]);
+        s.sheen.style.setProperty('--sh-edge', tone[2]);
+      }, { signal });
       s.card.addEventListener('pointermove', e => {
         if (e.pointerType === 'touch' || reduced()) return;
         s.x=e.clientX; s.y=e.clientY; s.dirty=true;
