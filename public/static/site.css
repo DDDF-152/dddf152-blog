@@ -1,6 +1,6 @@
 /* Graphic Realism Typography & Self-Hosted Drop-In Hooks */
-@font-face{font-family:"KH Interference";src:url("fonts/KHInterference-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:"KH Interference";src:url("fonts/KHInterference-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"KH Interference";src:local("KH Interference Regular"),local("KHInterference-Regular"),local("KH Interference");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"KH Interference";src:local("KH Interference Bold"),local("KHInterference-Bold"),local("KH Interference Regular"),local("KHInterference-Regular"),local("KH Interference");font-weight:700;font-style:normal;font-display:swap}
 @font-face{font-family:"Maple Mono CN";src:url("fonts/MapleMono-CN-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"DinkieBitmap 9px";src:url("fonts/DinkieBitmap-9px.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 

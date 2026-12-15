@@ -5,6 +5,12 @@
 .journal-home .bar{gap:28px}
 
 /* Hero Poster Zone */
+@font-face{
+  font-family:"JetBrains Mono";
+  src:url("fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2");
+  font-weight:700;
+  font-display:swap;
+}
 .hero{position:relative}
 .hero-spine{
   position:absolute;
@@ -31,13 +37,31 @@
 [data-theme=dark] .hero-deco-num{color:var(--lime);opacity:.08}
 .hero h1{margin:14px 0 12px}
 .hero .archive-title{
-  margin-top:0;
-  font:700 clamp(34px,4.6vw,68px)/1.15 Arial,sans-serif;
-  letter-spacing:-.05em;
+  margin:0 0 16px;
+  font:700 clamp(38px,5.1vw,74px)/1.04 "KH Interference","JetBrains Mono",Consolas,monospace;
+  letter-spacing:-.045em;
+  text-align:left;
+  white-space:nowrap;
 }
-.hero .archive-title span{padding:0 .06em}
+.hero .archive-title .archive-frequency{
+  display:flex;
+  align-items:baseline;
+  gap:.22em;
+  margin-top:.15em;
+  padding:0;
+  color:inherit;
+  background:none;
+}
+.archive-frequency b{
+  font-weight:inherit;
+  background:linear-gradient(transparent 70%,var(--lime) 70% 94%,transparent 94%);
+}
+[data-theme=dark] .archive-frequency b{
+  background:linear-gradient(transparent 70%,rgba(204,255,0,.38) 70% 94%,transparent 94%);
+}
+.archive-frequency small{font-size:.48em;letter-spacing:0}
 @media(max-width:720px){
-  .hero .archive-title{font-size:min(9.6vw,46px)}
+  .hero .archive-title{font-size:min(13.5vw,56px)}
 }
 .hero p{margin-bottom:22px;max-width:28em}
 
