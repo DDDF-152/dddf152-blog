@@ -461,6 +461,7 @@ function start(){
   syncPlayerVisibility();
   const src=audio.src;
   loadTimer=setTimeout(()=>{if(audio.src===src&&audio.readyState<2){audio.pause();error()}},15000);
+  if(online&&typeof AbortSignal.timeout==='function')warmIndexes();
   audio.play().catch(e=>{
     if(audio.src!==src||e.name==='AbortError')return;
     if(e.name==='NotAllowedError'){clearTimers();info('请点击播放按钮继续。');return}
@@ -698,6 +699,25 @@ init().catch(()=>info('曲库加载失败，请刷新重试。'));
 if(!online)return;
 const publicPath=/^\/(?:$|archive\/|article\/\d+\/|about\/|messages\/|explore\/[\w-]+\/|read\/[\w-]+\/|lab\/(?:[\w-]+\/)?)$/;
 let pending,loaded=location.pathname;
+// Start both live index requests before the large audio stream competes for bandwidth.
+// Only reuse plain URLs briefly. Searches and filtered archives always fetch separately.
+const indexes=new Map();
+async function fetchPage(url,signal){
+  const r=await fetch(url,{signal,redirect:'error',priority:'high'});
+  if(!r.ok||!r.headers.get('Content-Type')?.includes('text/html'))throw Error('page');
+  return r.text();
+}
+function warmIndexes(){
+  for(const path of ['/','/archive/']){
+    if(indexes.has(path))continue;
+    const request=fetchPage(path,AbortSignal.timeout(6500)).catch(()=>{
+      indexes.delete(path);
+      return null;
+    });
+    indexes.set(path,request);
+    setTimeout(()=>{if(indexes.get(path)===request)indexes.delete(path)},60000);
+  }
+}
 let pages={};
 fetch('/static/nav-pages.json?v=nav3',{priority:'low'})
   .then(r=>r.ok?r.json():{}).then(data=>{if(data&&typeof data==='object')pages=data}).catch(()=>{});
@@ -723,11 +743,9 @@ async function visit(target,back=false){
   const timer=setTimeout(fallback,8000);
   try{
     let html=pages[target.pathname];
-    if(!html){
-      const r=await fetch(target,{signal:task.signal,redirect:'error'});
-      if(!r.ok||!r.headers.get('Content-Type')?.includes('text/html'))throw Error('page');
-      html=await r.text();
-    }
+    if(!target.search&&indexes.has(target.pathname))html=await indexes.get(target.pathname);
+    if(task.signal.aborted)return;
+    if(!html)html=await fetchPage(target,task.signal);
     const next=new DOMParser().parseFromString(html,'text/html');
     if(task.signal.aborted)return;
     if(!next.querySelector('main')||!next.querySelector('#player')||!next.querySelector('script[data-online]'))throw Error('layout');
