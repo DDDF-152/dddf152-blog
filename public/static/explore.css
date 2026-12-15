@@ -60,23 +60,11 @@ article.panel{clip-path:none}.neighbors{margin:40px 0 20px;font-size:15px;justif
 .lab-page .taglist a{padding:5px 13px;font:600 13px/1.3 var(--font-brand);letter-spacing:.04em;color:var(--muted);background:color-mix(in srgb,var(--paper) 82%,transparent);border:1px solid var(--line);transition:color .25s,border-color .25s,background-color .25s,transform .25s}
 .lab-page .taglist a:hover{color:var(--blue);border-color:var(--blue);transform:translateY(-1px)}
 .lab-page .taglist a[aria-current]{color:#fff;background:var(--blue);border-color:var(--blue);box-shadow:none}
-.lab-switch{display:inline-flex;padding:4px;gap:4px;background:color-mix(in srgb,var(--paper) 88%,var(--tint));border:1.5px solid var(--line);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%)}
-.lab-switch button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:8px 20px;color:var(--muted);font:700 14px/1 var(--font-head);letter-spacing:.02em;transition:color .28s,background-color .28s}
-.lab-switch button i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.28;transition:background-color .28s,opacity .28s,box-shadow .28s}
-.lab-switch button:hover{color:var(--ink)}
-.lab-switch button[aria-pressed=true]{background:var(--blue);color:#fff}
-.lab-switch button[aria-pressed=true] i{background:var(--lime);opacity:1;box-shadow:0 0 8px rgba(204,255,0,.7)}
 
 /* Atmospheric Optical Stage: Graphic Realism Studio Cyclorama / Night Dark-Box / Star Chart */
 .lab-stage{
-  --lab-glass-edge:rgba(20,52,118,.42);
-  --lab-glass-hi:#ffffff;
-  --lab-glass-tint:#8fb6eb;
-  --lab-glass-lo:#5d82ba;
   --lab-cap-edge:rgba(20,30,52,.34);
-  --lab-tick:rgba(20,52,118,.38);
   --lab-shadow:#0b1f4a;
-  --lab-gr-line:rgba(0,47,167,.14);
   --lab-cross:#a3d600;
   position:relative;
   isolation:isolate;
@@ -106,14 +94,8 @@ article.panel{clip-path:none}.neighbors{margin:40px 0 20px;font-size:15px;justif
   mask-image:radial-gradient(ellipse 88% 82% at 50% 48%,rgba(0,0,0,.92),rgba(0,0,0,.18));
 }
 [data-theme=dark] .lab-stage{
-  --lab-glass-edge:rgba(204,230,255,.52);
-  --lab-glass-hi:#dceeff;
-  --lab-glass-tint:#88b8ff;
-  --lab-glass-lo:#16377a;
   --lab-cap-edge:rgba(200,224,255,.32);
-  --lab-tick:rgba(190,224,255,.36);
   --lab-shadow:#020612;
-  --lab-gr-line:rgba(155,204,255,.16);
   --lab-cross:#ccff00;
   background:
     radial-gradient(ellipse 72% 52% at 22% 4%,rgba(46,104,255,.16),transparent 65%),
@@ -133,8 +115,6 @@ article.panel{clip-path:none}.neighbors{margin:40px 0 20px;font-size:15px;justif
 
 /* Star Map Mode: Serene Deep Nocturnal Observatory */
 .lab-stage:has(.stars){
-  --lab-glass-edge:rgba(198,225,255,.46);
-  --lab-tick:rgba(190,224,255,.3);
   background:
     radial-gradient(ellipse 64% 56% at 26% 24%,rgba(34,86,214,.26),transparent 68%),
     radial-gradient(ellipse 58% 52% at 78% 76%,rgba(84,66,186,.18),transparent 70%),
@@ -180,25 +160,17 @@ article.panel{clip-path:none}.neighbors{margin:40px 0 20px;font-size:15px;justif
 
 #memory i{display:block;width:min(100%,198px);aspect-ratio:220/230;transition:transform .52s cubic-bezier(.16,1,.3,1),filter .52s cubic-bezier(.16,1,.3,1)}
 #memory i svg{font-style:normal;width:100%;height:100%;display:block;overflow:visible;animation:lab-in .55s cubic-bezier(.16,1,.3,1)}
-#memory .lab-gr-grid{stroke:var(--lab-gr-line)}
 #memory .lab-gr-cross{stroke:var(--lab-cross);opacity:.68;transition:opacity .35s,transform .42s cubic-bezier(.16,1,.3,1);transform-origin:110px 128px}
 #memory a:is(:hover,:focus-visible) .lab-gr-cross{opacity:1;transform:scale(1.04)}
 #memory a:is(:hover,:focus-visible) .lab-idx{opacity:1;color:var(--blue)}
 #memory a:is(:hover,:focus-visible) strong{color:var(--blue)}
 [data-theme=dark] #memory a:is(:hover,:focus-visible) strong,.lab-stage:has(.stars) #memory a:is(:hover,:focus-visible) strong{color:var(--lime)}
 [data-theme=dark] #memory a:is(:hover,:focus-visible) .lab-idx,.lab-stage:has(.stars) #memory a:is(:hover,:focus-visible) .lab-idx{color:var(--lime)}
-#memory.bottles a:is(:hover,:focus-visible) i{transform:translateY(-7px);filter:drop-shadow(0 16px 20px rgba(0,47,167,.16))}
-[data-theme=dark] #memory.bottles a:is(:hover,:focus-visible) i{filter:drop-shadow(0 16px 24px rgba(46,104,255,.3))}
 #memory.stars a:is(:hover,:focus-visible) i{transform:translateY(-4px) scale(1.06);filter:drop-shadow(0 0 18px color-mix(in srgb,var(--signal) 48%,transparent))}
 #memory a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .lab-stage:has(.stars) #memory a:focus-visible{outline-color:var(--lime)}
 
-/* Subtle optical liquid breathing, micro-bubbles & celestial twinkle */
-#memory .lab-liq{animation:lab-wave var(--ld,6.5s) ease-in-out infinite alternate}
-#memory .lab-bubble{animation:lab-rise var(--bd,7s) ease-in-out var(--bdel,0s) infinite}
 #memory .lab-star-core{transform-origin:110px 115px;animation:lab-twinkle var(--td,5.4s) ease-in-out var(--tdel,0s) infinite}
-@keyframes lab-wave{from{transform:translateY(0)}to{transform:translateY(-2.2px)}}
-@keyframes lab-rise{0%,100%{transform:translateY(0);opacity:.3}50%{transform:translateY(-7px);opacity:.72}}
 @keyframes lab-twinkle{0%,100%{transform:scale(1);opacity:.92}50%{transform:scale(1.09);opacity:1}}
 
 #memory.stars{padding-block:58px 66px;align-items:center}
@@ -212,7 +184,6 @@ article.panel{clip-path:none}.neighbors{margin:40px 0 20px;font-size:15px;justif
 @keyframes lab-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:650px){
 .lab-head h1 span{font-size:.58em;display:block;margin:6px 0 0}
-.lab-switch{width:100%}.lab-switch button{flex:1}
 .lab-readout,.lab-key{padding:12px 16px;font-size:11.5px}
 #memory{padding:22px 10px 28px;gap:22px 8px;grid-template-columns:repeat(auto-fit,minmax(min(46%,156px),1fr))}
 #memory a{padding:8px 6px 14px}
@@ -222,7 +193,7 @@ article.panel{clip-path:none}.neighbors{margin:40px 0 20px;font-size:15px;justif
 .lab-key b{display:none}
 }
 @media(prefers-reduced-motion:reduce){
-  #memory i svg,#memory .lab-liq,#memory .lab-liq-back,#memory .lab-bubble,#memory .lab-star-core{animation:none}
+  #memory i svg,#memory .lab-star-core{animation:none}
   #memory i,#memory a{transition:none}
   #memory a:is(:hover,:focus-visible) i{transform:none}
 }

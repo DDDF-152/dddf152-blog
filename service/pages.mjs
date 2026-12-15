@@ -64,7 +64,7 @@ function lab(html,posts,wanted){
   const rows=posts.filter(p=>monthOf(p)===month).map(p=>'<a href="/article/'+p.id+'/" class="'+p.category+'" data-words="'+p.signature.words+'" data-seed="'+p.signature.seed+'" data-motif="'+p.signature.motif+'"><i></i><time>'+date(p).slice(5)+'</time><strong>'+esc(p.title)+'</strong></a>').join('');
   return html.replace(/<div class="actions taglist">.*?<\/div>/,()=>'<div class="actions taglist">'+links+'</div>')
     .replace(/\d{4}-\d\d 的留言簿/,month+' 的留言簿').replace(/data-topic="lab-[\d-]+"/,'data-topic="lab-'+month+'"')
-    .replace(/<div id="memory" class="bottles">[\s\S]*?<\/div>/,()=>'<div id="memory" class="bottles">'+(rows||'<p>本月还没有发布内容。</p>')+'</div>');
+    .replace(/<div id="memory" class="stars">[\s\S]*?<\/div>/,()=>'<div id="memory" class="stars">'+(rows||'<p>本月还没有发布内容。</p>')+'</div>');
 }
 function chatter(html,posts){
   const notes=posts.filter(p=>p.kind==='chatter'),p=notes[0];
