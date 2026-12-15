@@ -1,3 +1,23 @@
+// Register page-local handlers once. Navigation keeps the audio node alive.
+(()=>{
+  const mounts=[];
+  let controller=new AbortController();
+  function mount(fn){
+    const {signal}=controller;
+    const repeat=(callback,delay)=>{
+      const id=window.setInterval(callback,delay);
+      signal.addEventListener('abort',()=>clearInterval(id),{once:true});
+    };
+    fn(signal,repeat);
+  }
+  window.blogPage=fn=>{mounts.push(fn);mount(fn)};
+  window.remountBlog=()=>{
+    controller.abort();
+    controller=new AbortController();
+    for(const fn of mounts)mount(fn);
+  };
+})();
+window.blogPage((signal,setInterval)=>{
 const root = document.documentElement;
 const toggle = document.querySelector('#theme');
 const themeCard = document.querySelector('#home-theme');
@@ -242,7 +262,7 @@ document.querySelector('#search').onclick=()=>{
   if(field){field.focus();field.select()}
   else document.querySelector('#find').showModal();
 };
-setTimeout(()=>document.querySelector('.flash')?.remove(),4500);
+setTimeout(()=>{if(!signal.aborted)document.querySelector('.flash')?.remove()},4500);
 const like=document.querySelector('#like');
 if(like)like.onsubmit=async e=>{
   e.preventDefault();
@@ -255,3 +275,5 @@ if(like)like.onsubmit=async e=>{
     btn.textContent=(data.liked?'♥ 已赞':'♡ 点赞')+' · '+data.count;
   }catch{alert('点赞没有成功，请刷新后重试。')}finally{btn.disabled=false}
 };
+
+});

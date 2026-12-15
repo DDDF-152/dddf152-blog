@@ -1,5 +1,5 @@
 // All search results come from the public export, including the full article text.
-(()=>{
+window.blogPage(()=>{
   const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
   const url=new URL(location.href), params=url.searchParams;
   const value=name=>params.get(name)||'';
@@ -83,4 +83,4 @@
     container.append(row);
   }
   if(!container.childElementCount)empty(container,location.pathname);
-})();
+});

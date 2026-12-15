@@ -1,4 +1,4 @@
-(()=>{
+window.blogPage(()=>{
   const box=document.querySelector('#responses');
   if(!box)return;
   const form=box.querySelector('form'),status=box.querySelector('[role=status]');
@@ -93,4 +93,4 @@
     catch(e){status.textContent=e.message}finally{like.disabled=false}
   };
   load();
-})();
+});

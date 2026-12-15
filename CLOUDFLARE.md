@@ -59,3 +59,14 @@ npx.cmd wrangler@4 secret put ADMIN_KEY
 5. 日常改稿后部署整套新版，再同步并核对文章数。撤稿会从新版页面和公开文章接口移除内容。历史 D1 记录、R2 对象、旧发布包和 Git 历史不会自动清除。
 
 更多说明见 [Workers 配置](https://developers.cloudflare.com/workers/wrangler/configuration/)、[D1](https://developers.cloudflare.com/d1/cli-commands/)、[R2](https://developers.cloudflare.com/r2/)、[KV](https://developers.cloudflare.com/kv/) 和 [Queues](https://developers.cloudflare.com/queues/get-started/)。
+
+## 音乐馆
+
+打开 /api/manage/，使用原管理口令登录。在「音乐管理」点「管理曲库」，点「＋ 添加歌曲」或搜索已有曲目并编辑。首次进入曲库时系统将公开歌单快照写入 D1 的 music_library 表。未进入前，访客直接读取发布包中的初始歌单。后台修改独立于 GitHub，更新网站不会覆盖曲库。
+
+- 音频可选 MP3、M4A、FLAC、OGG 或 WAV，单个文件最大 60 MB，浏览器支持的编码可能不同。封面支持 PNG、JPG、GIF、WebP，最大 5 MB。上传文件与封面使用现有 R2 桶的 music/ 目录。请只使用有权公开播放的内容。
+- 也可使用 HTTPS 音频直链或网易云歌曲数字 ID。填写带时间戳的 LRC 或导入 UTF-8 歌词文件可同步高亮。排序权重大的歌曲靠前。保存后刷新前台即可生效。
+- 在「网易云歌单 · 导入与同步」粘贴公开歌单链接或数字 ID。点「同步」手动更新，单次最多 3000 首。只读取公开的曲目资料，不复制音乐。外链不可用时可跳转网易云或切换至站内试听。平台接口受限时会保留原曲库。单曲编辑优先于导入信息，勾选「暂不公开」可以隐藏曲目。
+- 移除曲目不会删除 R2 中的原始文件，备份时应同时保存 D1 与 R2。KV 按版本缓存公开歌单 15 分钟。正在打开的页面刷新后可读取最新版本。
+- 首页点队列图标调节音量、移除队列项或恢复全部。音乐馆支持按歌单和搜索结果播放。播放中点击同站导航会保持音频。刷新、新标签页或切换域名时无法保持同一个音频实例，浏览器可能要求重新点击播放。
+

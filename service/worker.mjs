@@ -1,3 +1,4 @@
+import {playlist,musicStudio,musicUpload,musicFile} from './music.mjs';
 import topics from './topics.mjs';
 import {adminPage} from './moderate.mjs';
 import {studio,uploadImage,uploadedImage,combinedArticles,hasLive} from './writer.mjs';
@@ -34,6 +35,8 @@ async function handle(request,env){
   }
   if(path.startsWith('/api/images/')&&['GET','HEAD'].includes(request.method))
     return uploadedImage(request,env,path);
+  if(path==='/api/music'&&request.method==='GET')return playlist(env);
+  if(path.startsWith('/api/music/file/')&&['HEAD','GET'].includes(request.method))return musicFile(request,env,path);
   const articleRoute=/^\/api\/articles(?:\/(\d+))?$/.exec(path);
   if(articleRoute&&request.method==='GET')return combinedArticles(env,articleRoute[1]?Number(articleRoute[1]):null,articles);
   if(path==='/api/manage/'&&request.method==='GET'){
@@ -41,13 +44,13 @@ async function handle(request,env){
       'Content-Security-Policy':"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
   if(!db||!env.ADMIN_KEY||env.ADMIN_KEY.length<32)return fail('互动服务尚未配置。',503);
-  if(!['/api/community','/api/moderate','/api/ops','/api/studio','/api/studio/image'].includes(path))return fail('没有这个接口。',404);
+  if(!['/api/community','/api/moderate','/api/ops','/api/studio/music','/api/studio/audio','/api/studio','/api/studio/image'].includes(path))return fail('没有这个接口。',404);
   const ip=request.headers.get('CF-Connecting-IP')||'local';
   const now=Math.floor(Date.now()/1000);
   const post=request.method==='POST';
   if(!post&&request.method!=='GET')return fail('不支持的请求。',405);
   if(post && (request.headers.get('Origin')!==url.origin ||
-      (path!=='/api/studio/image'&&request.headers.get('Content-Type')?.split(';')[0]!=='application/json')))return fail('请求来源不正确。',403);
+      (!['/api/studio/image','/api/studio/audio'].includes(path)&&request.headers.get('Content-Type')?.split(';')[0]!=='application/json')))return fail('请求来源不正确。',403);
   if(path!=='/api/community'){
     const auth=request.headers.get('Authorization')||'';
     if(await digest(auth)!==await digest('Bearer '+env.ADMIN_KEY)){
@@ -57,7 +60,8 @@ async function handle(request,env){
   }
   if(path==='/api/studio/image')return post?uploadImage(request,env):
     uploadedImage(request,env,url.searchParams.get('path')||'',true);
-  const limit=path==='/api/studio'?300000:16384;
+  if(path==='/api/studio/audio')return post?musicUpload(request,env,url):fail('请上传文件。',405);
+  const limit=path.startsWith('/api/studio')?300000:16384;
   let data={};
   if(post){
     if(Number(request.headers.get('Content-Length'))>limit)return fail('内容过长。',413);
@@ -75,6 +79,7 @@ async function handle(request,env){
     try{data=JSON.parse(body+decoder.decode())}catch{return fail('无效内容。')}
     if(!data||typeof data!=='object')return fail('无效内容。');
   }
+  if(path==='/api/studio/music')return musicStudio(env,post,data);
   if(path==='/api/studio')return studio(env,url,post,data);
   const before=Number(url.searchParams.get('before'))||Number.MAX_SAFE_INTEGER;
   if(!Number.isSafeInteger(before)||before<1)return fail('翻页参数有误。');

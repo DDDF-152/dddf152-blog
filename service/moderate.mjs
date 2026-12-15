@@ -51,7 +51,37 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 </section>
 <p id="writing-note" role="status"></p>
 </section>
-<div class="label">02 / SYSTEM</div>
+<section id="sound-desk">
+<div class="studio-top"><div><div class="label">02 / SOUNDTRACK</div><h2>音乐管理</h2></div>
+<button id="music-open">管理曲库</button></div>
+<div id="music-pane" hidden>
+<div class="music-tools"><button id="music-new">＋ 添加歌曲</button><a href="/explore/music/" target="_blank" rel="noopener">查看音乐馆 ↗</a></div>
+<details id="music-import"><summary>网易云歌单 · 导入与同步</summary>
+<div id="music-lists"></div>
+<div class="music-tools"><input id="list-number" aria-label="网易云歌单链接或 ID" placeholder="公开歌单链接或数字 ID"><button id="list-add">导入歌单</button></div>
+<small>仅导入公开信息，不下载歌曲。同步会更新曲目顺序，保留单独编辑的歌曲。部分歌曲仅支持在网易云播放。</small>
+</details>
+<section id="music-edit" hidden>
+<h3 id="music-caption"></h3>
+<div class="music-tools"><input id="music-number" aria-label="网易云歌曲 ID" placeholder="网易云单曲链接或 ID"><button id="song-lookup" class="secondary">获取歌曲信息</button></div>
+<div class="music-fields">
+<label>歌名<input id="music-title" maxlength="180"></label><label>歌手 / 作曲者<input id="music-artist" maxlength="200"></label>
+<label>音频直链或已上传音频<input id="music-url" maxlength="2048" placeholder="https://…"></label>
+<label>上传音频 · 最大 60 MB<input type="file" id="music-file" accept=".mp3,.m4a,.flac,.ogg,.wav"></label>
+<label>封面链接<input id="music-cover" maxlength="2048" placeholder="https://…"></label>
+<label>上传封面 · 最大 5 MB<input type="file" id="music-picture" accept=".png,.jpg,.jpeg,.webp,.gif"></label>
+<label>排序权重 · 大者在前<input type="number" id="music-priority" min="-99999" max="99999"></label>
+<label>导入歌词文件<input type="file" id="music-lrc" accept=".lrc,.txt"></label>
+</div>
+<label>歌词 · 支持 LRC 时间轴<textarea id="music-lyrics" maxlength="50000" placeholder="[00:01.20] 第一行歌词"></textarea></label>
+<label><input type="checkbox" id="music-hidden">暂不公开</label>
+<p><small>音源任选一种。上传文件优先，其次是直链、网易云 ID。请仅发布有权公开播放的内容。</small></p>
+<button id="music-save">保存歌曲</button><button class="secondary" id="music-cancel">取消</button><button class="secondary" id="music-remove">移除</button>
+</section>
+<div id="music-browser"><div class="music-tools"><input id="music-filter" type="search" placeholder="搜索歌名、歌手或 ID" aria-label="搜索曲库"><span id="music-total"></span></div>
+<ul id="music-rows"></ul><button class="secondary" id="music-more">更多歌曲</button></div>
+</div><p role="status" id="music-note"></p></section>
+<div class="label">03 / SYSTEM</div>
 <div class="cards">
 <section><b>D1 · 文章与用户</b><strong id="articles"></strong><small id="users"></small></section>
 <section><b>R2 · 静态图片</b><strong id="images"></strong><small>本机导出的图片，不含在线插图</small></section>
@@ -151,15 +181,15 @@ async function show(before=''){
   }catch(e){note.textContent=e.message}
 }
 auth.onsubmit=async e=>{
-  e.preventDefault();if(!desk.leave())return;session++;desk.reset();panel.hidden=true;list.replaceChildren();op.textContent='';
+  e.preventDefault();if(!desk.leave()||!soundDesk.leave())return;soundDesk.reset();session++;desk.reset();panel.hidden=true;list.replaceChildren();op.textContent='';
   try{await overview();await Promise.all([desk.load(),show()])}catch(error){note.textContent=error.message}
 };
 state.onchange=()=>{if(key.value)show()};
 document.querySelector('#logout').onclick=()=>{
-  if(!desk.leave())return;
-  desk.reset();
+  if(!desk.leave()||!soundDesk.leave())return;
+  soundDesk.reset();desk.reset();
   session++;key.value='';panel.hidden=true;list.replaceChildren();next.hidden=true;
   for(const id of ['inbox','people','posts'])byId(id).replaceChildren();
   note.textContent='已退出。';
 };
-</script><script src="/static/desk.js"></script></html>`;
+</script><script src="/static/desk.js"></script><script src="/static/music-desk.js"></script></html>`;

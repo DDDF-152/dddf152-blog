@@ -54,3 +54,16 @@ body{padding:0 10px}#auth input{flex-basis:100%}#auth button,#auth select{paddin
 #studio #remove{margin-left:0}.paper-actions{gap:3px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
 #workspace .studio-top small{font-size:12px}#markdown{min-height:260px}#studio #compose{font-size:15px}
 }
+#sound-desk{background:white;border-top:4px solid var(--blue);padding:clamp(14px,3vw,30px);margin:20px 0 32px}
+#sound-desk h2{margin:4px 0;font-size:24px}
+#sound-desk a{color:var(--blue)}
+#sound-desk :is(input,button,textarea){margin-right:0}
+#sound-desk :is(.music-tools,li){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#sound-desk :is(.music-tools,li)>:first-child{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
+#music-note{position:sticky;bottom:0;background:white;color:var(--blue);margin:0;padding:6px 0}
+#music-note:empty{display:none}
+.music-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px 20px}
+.music-fields label{min-width:0}.music-fields input{width:100%}
+#music-edit textarea{height:160px}#music-rows{max-height:460px;overflow:auto}
+#music-rows li:nth-child(odd){background:#f4f7ff}
+#music-edit[hidden],#sound-desk [hidden]{display:none}

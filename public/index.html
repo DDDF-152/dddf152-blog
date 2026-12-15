@@ -15,7 +15,9 @@
 
 
 <script defer src="/static/published.js"></script>
-<script defer src="/static/responses.js"></script></head>
+<script defer src="/static/responses.js"></script>
+<link rel="stylesheet" href="/static/player.css">
+<script defer src="/static/player.js" data-online></script></head>
 <body class="journal-home">
 <header><div class="wrap bar">
 <a class="brand" href="/">
@@ -117,7 +119,8 @@
 <button aria-label="上一曲" id="go-prev"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M18 5 8 12l10 7ZM6 5v14"/></svg></button>
 <button aria-label="播放" id="play-toggle"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4v16l13-8Z"/></svg></button>
 <button aria-label="下一曲" id="go-next"><svg viewBox="0 0 24 24"><path fill="currentColor" d="m6 5 10 7-10 7Zm12 0v14"/></svg></button>
-<button aria-label="静音" id="sound"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM15 9q3 3 0 6m3-9q6 6 0 12"/></svg></button>
+<button id="home-queue" aria-label="查看播放队列" title="播放队列"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 11h13M3 17h8m5-2 5 3-5 3Z"/></svg></button>
+<button aria-label="静音"  id="sound"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM15 9q3 3 0 6m3-9q6 6 0 12"/></svg></button>
 </div>
 </div></section>
 
@@ -167,7 +170,7 @@
 </section>
 </div>
 <div class="desk-status">
-<time id="clock">14:53:15</time>
+<time id="clock">15:10:15</time>
 <span class="uptime-readout"><i></i><b class="px-meta" style="font-weight:normal" data-started="2026-12-14">建站 1 天</b></span>
 <div class="status-links"><a href="/lab/">灵境</a><a href="/random/">随机阅读</a><a href="#articles">浏览文章</a>
 <button type="button" id="home-theme" class="status-theme-btn" aria-label="切换首页昼夜模式"><strong>日间模式</strong><small>切换至夜间</small></button></div>
@@ -189,7 +192,7 @@
 <script id="backgrounds" type="application/json">{"day": [], "night": []}</script><script id="tracks" type="application/json">[]</script><script id="announcements" type="application/json">[]</script><script id="pet-lines" type="application/json">["\u613f\u4f60\u4eca\u5929\u8bfb\u5230\u559c\u6b22\u7684\u53e5\u5b50\u3002", "\u7d2f\u4e86\u5c31\u671b\u4e00\u671b\u7a97\u5916\u5427\u3002"]</script>
 <dialog id="lightbox"><form method="dialog"><button>关闭</button></form><img alt=""><div class="actions"><button data-photo-step="-1">上一张</button><span></span><button data-photo-step="1">下一张</button></div></dialog>
 <div id="player" hidden><button id="previous" aria-label="上一首">◀</button><button id="next" aria-label="下一首">▶</button>
-<div><a href="/explore/music/" id="playing"></a><small id="verse"></small></div><audio controls preload="none"></audio><button id="order">顺序</button><button id="stop" aria-label="关闭音乐">×</button></div>
+<div><a href="/explore/music/" id="playing"></a><small id="verse"></small></div><audio controls preload="none"></audio><button id="queue-open" aria-label="查看播放队列">队列</button><button id="order">顺序</button><button id="stop" aria-label="关闭音乐">×</button></div>
 <button id="companion" class="cat" data-size="42" data-interval="0" data-effects="0" aria-label="打开随身工具" title="随身工具 · 可拖动">
 <svg viewBox="0 0 52 52"><path fill="#11294a" stroke="#92dbff" d="M7 23 8 4 21 14Q26 12 31 14L45 4 46 23Q53 45 26 47 0 46 7 23Z"/><g fill="#c8fa32" stroke="none"><ellipse cx="18" cy="28" rx="2.3" ry="4"/><ellipse cx="34" cy="28" rx="2.3" ry="4"/></g><path d="M23 35Q26 39 29 35" stroke="#fff"/></svg>
 </button><output id="bubble" hidden></output>
