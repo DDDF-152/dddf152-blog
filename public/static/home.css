@@ -36,21 +36,27 @@
 }
 [data-theme=dark] .hero-deco-num{color:var(--lime);opacity:.08}
 .hero h1{margin:14px 0 12px}
-.hero .archive-title{
+.archive-heading{
   margin:0 0 16px;
-  font:700 clamp(38px,5.1vw,74px)/1.04 "KH Interference","JetBrains Mono",Consolas,monospace;
-  letter-spacing:-.045em;
+  font:700 clamp(38px,5.1vw,74px)/1 "KH Interference","JetBrains Mono",Consolas,monospace;
   text-align:left;
   white-space:nowrap;
 }
-.hero .archive-title .archive-frequency{
+.hero .archive-title{
+  font:inherit;
+  letter-spacing:-.045em;
+  margin:0;
+}
+.hero .archive-frequency{
   display:flex;
   align-items:baseline;
-  gap:.22em;
-  margin-top:.15em;
-  padding:0;
+  gap:.26em;
+  font:inherit;
+  font-size:.46em;
+  letter-spacing:-.03em;
+  margin:.46em 0 0;
+  max-width:none;
   color:inherit;
-  background:none;
 }
 .archive-frequency b{
   font-weight:inherit;
@@ -59,9 +65,9 @@
 [data-theme=dark] .archive-frequency b{
   background:linear-gradient(transparent 70%,rgba(204,255,0,.38) 70% 94%,transparent 94%);
 }
-.archive-frequency small{font-size:.48em;letter-spacing:0}
+.archive-frequency small{font-size:.72em;letter-spacing:.02em}
 @media(max-width:720px){
-  .hero .archive-title{font-size:min(13.5vw,56px)}
+  .archive-heading{font-size:min(13.5vw,56px)}
 }
 .hero p{margin-bottom:22px;max-width:28em}
 
