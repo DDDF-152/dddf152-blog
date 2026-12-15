@@ -57,32 +57,131 @@ export async function playlist(env){
   try{if(env.CACHE&&(await allowKvWrite(env)).allowed)await env.CACHE.put(cacheKey,JSON.stringify(data),{expirationTtl:900})}catch{}
   return json(data);
 }
-async function metadata(path){
-  const r=await fetch('https://music.163.com/api/'+path,{redirect:'error',signal:AbortSignal.timeout(12000)});
-  if(!r.ok)throw Error('unavailable');
+const NETEASE_HEADERS={
+  'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'Referer':'https://music.163.com/',
+  'Origin':'https://music.163.com',
+  'Accept':'application/json, text/plain, */*',
+  'Accept-Language':'zh-CN,zh;q=0.9,en;q=0.8'
+};
+function cleanCover(raw){
+  const cover=String(raw||'').replace(/^http:/,'https:');
+  return /^https:\/\/[a-z0-9-]+\.music\.126\.net\//i.test(cover)?cover:'';
+}
+function mapSong(s){
+  const artists=Array.isArray(s?.artists)?s.artists:(Array.isArray(s?.ar)?s.ar:[]);
+  const album=s?.album||s?.al||{};
+  return {
+    number:String(s?.id||''),
+    title:clean(s?.name,180),
+    artist:clean(artists.map(a=>a?.name).filter(Boolean).join(' / '),200),
+    cover:cleanCover(album.picUrl)
+  };
+}
+async function metadata(path,init={}){
+  const r=await fetch('https://music.163.com/api/'+path,{
+    redirect:'follow',
+    headers:{...NETEASE_HEADERS,...(init.headers||{})},
+    method:init.method||'GET',
+    body:init.body,
+    signal:AbortSignal.timeout(12000)
+  });
+  if(r.url){
+    try{
+      const host=new URL(r.url).hostname.toLowerCase();
+      if(host!=='music.163.com'&&!host.endsWith('.music.163.com'))throw Error('redirect');
+    }catch{throw Error('redirect')}
+  }
+  if(!r.ok)throw Error('HTTP '+r.status);
   const data=await r.json();
-  if(data.code!==200)throw Error('unavailable');
+  if(data.code!==200)throw Error('code '+data.code);
   return data;
 }
+function decodeHtml(s){
+  return String(s||'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+}
+async function lookupFromPage(id){
+  const r=await fetch('https://music.163.com/song?id='+encodeURIComponent(id),{
+    redirect:'follow',
+    headers:{...NETEASE_HEADERS,Accept:'text/html,application/xhtml+xml'},
+    signal:AbortSignal.timeout(12000)
+  });
+  if(!r.ok)throw Error('page HTTP '+r.status);
+  const html=await r.text();
+  const meta=prop=>{
+    const m=html.match(new RegExp(`<meta[^>]+property=["']${prop}["'][^>]+content=["']([^"']+)["']`,'i'))
+      ||html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+property=["']${prop}["']`,'i'));
+    return m?decodeHtml(m[1]):'';
+  };
+  let title=meta('og:title'),artist=meta('og:music:artist'),cover=meta('og:image');
+  if(!title){
+    const ld=html.match(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/i);
+    if(ld){
+      try{
+        const doc=JSON.parse(ld[1]);
+        title=doc.title||doc.name||'';
+        if(!cover&&Array.isArray(doc.images))cover=doc.images[0]||'';
+      }catch{}
+    }
+  }
+  if(!title)throw Error('page empty');
+  return {number:String(id),title:clean(title,180),artist:clean(artist,200),cover:cleanCover(cover)};
+}
 async function songs(numbers){
-  const result=await metadata('song/detail/?ids='+encodeURIComponent('['+numbers.join(',')+']'));
-  return (result.songs||[]).map(s=>{
-    const cover=String(s.album?.picUrl||'').replace(/^http:/,'https:');
-    return {number:String(s.id),title:clean(s.name,180),artist:clean(s.artists?.map(a=>a.name).join(' / '),200),
-      cover:/^https:\/\/[a-z0-9-]+\.music\.126\.net\//i.test(cover)?cover:''};
-  }).filter(t=>digits.test(t.number)&&t.title);
+  const list=numbers.map(String).filter(v=>digits.test(v));
+  if(!list.length)return [];
+  const attempts=[
+    ()=>metadata('song/detail/?ids='+encodeURIComponent('['+list.join(',')+']')),
+    ()=>metadata('v3/song/detail',{
+      method:'POST',
+      headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body:'c='+encodeURIComponent(JSON.stringify(list.map(id=>({id:Number(id)}))))
+    })
+  ];
+  let lastErr;
+  for(const run of attempts){
+    try{
+      const result=await run();
+      const mapped=(result.songs||[]).map(mapSong).filter(t=>digits.test(t.number)&&t.title);
+      if(mapped.length)return mapped;
+    }catch(e){lastErr=e}
+  }
+  if(list.length===1){
+    try{return [await lookupFromPage(list[0])]}catch(e){lastErr=e}
+  }
+  throw lastErr||Error('unavailable');
 }
 async function importList(id){
-  const p=(await metadata('v6/playlist/detail?id='+id+'&n=1000')).playlist;
-  const numbers=[...new Set((p?.trackIds||[]).map(t=>String(t.id)).filter(v=>digits.test(v)))];
-  if(String(p?.id)!==id||!numbers.length||numbers.length>3000||numbers.length<Number(p.trackCount))return null;
+  let p;
+  for(const ep of ['v6/playlist/detail?id='+id+'&n=1000','playlist/detail?id='+id]){
+    try{
+      const res=await metadata(ep);
+      if(res?.playlist&&String(res.playlist.id)===id){p=res.playlist;break}
+    }catch{}
+  }
+  if(!p)return null;
+  const rawIds=Array.isArray(p.trackIds)&&p.trackIds.length
+    ?p.trackIds.map(t=>String(t.id))
+    :(Array.isArray(p.tracks)?p.tracks.map(t=>String(t.id)):[]);
+  const numbers=[...new Set(rawIds.filter(v=>digits.test(v)))];
+  if(!numbers.length||numbers.length>3000)return null;
   const found=new Map();
-  for(let i=0;i<numbers.length;i+=80){
-    for(const track of await songs(numbers.slice(i,i+80)))found.set(track.number,track);
+  // Seed from inline playlist.tracks when present (reduces extra song/detail requests)
+  if(Array.isArray(p.tracks)){
+    for(const s of p.tracks){
+      const mapped=mapSong(s);
+      if(digits.test(mapped.number)&&mapped.title)found.set(mapped.number,mapped);
+    }
+  }
+  const missing=numbers.filter(n=>!found.has(n));
+  for(let i=0;i<missing.length;i+=80){
+    try{
+      for(const track of await songs(missing.slice(i,i+80)))found.set(track.number,track);
+    }catch{/* Keep successfully fetched tracks even if a later batch is rate-limited */}
   }
   const tracks=numbers.map(n=>found.get(n)).filter(Boolean);
-  if(tracks.length!==numbers.length)return null;
-  return {id,name:clean(p.name,120)||'网易云歌单',total:numbers.length,tracks};
+  if(!tracks.length)return null;
+  return {id,name:clean(p.name,120)||'网易云歌单',total:Number(p.trackCount)||tracks.length,tracks};
 }
 function validUrl(value,image){
   if(!value)return true;
@@ -104,11 +203,14 @@ export async function musicStudio(env,post,data){
     }
     let item;
     try{item=action==='lookup'?(await songs([number]))[0]:await importList(number)}
-    catch{return fail('暂时无法读取网易云，请稍后重试或使用音频直链。原有数据已保留。',502)}
-    if(!item)return fail('无法完整读取，请检查是否为公开歌单、歌曲是否可用。单次支持 3000 首，原歌单已保留。');
+    catch(e){
+      const reason=e?.message&&e.message!=='unavailable'?'（'+e.message+'）':'';
+      return fail('网易云接口暂时拦截了云端节点请求'+reason+'，请直接手动填写歌名并上传本地音频或 HTTPS 直链。原有数据已保留。',502);
+    }
+    if(!item)return fail('无法读取网易云歌单（可能为私密歌单或被网易云接口风控拦截），原歌单已保留。');
     if(action==='lookup')return json(item);
     await db.prepare(replace).bind('list:'+number,JSON.stringify(item)).run();
-    return json({count:item.tracks.length});
+    return json({count:item.tracks.length,total:item.total});
   }
   if(action==='purge_r2_music'){
     let deletedFiles=0;

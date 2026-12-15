@@ -18,8 +18,10 @@ const soundDesk=(()=>{
   }
   function number(value,kind){
     if(!value)return '';
-    const n=value.trim().match(/^\d+$/)?.[0]||value.match(/[?&#]id=(\d+)/)?.[1];
-    if(!n||(/playlist/.test(value)&&kind==='song')||(/\/song\?/.test(value)&&kind==='list'))throw Error('请检查网易云链接或数字 ID。');
+    const v=value.trim();
+    if(/163cn\.tv/i.test(v))throw Error('手机短链不含歌曲 ID，请先在浏览器打开短链，复制跳转后带 id=数字 的完整链接。');
+    const n=v.match(/^\d+$/)?.[0]||v.match(/[?&#]id=(\d+)/)?.[1];
+    if(!n||(/playlist/.test(v)&&kind==='song')||(/\/song\?/.test(v)&&kind==='list'))throw Error('请检查网易云链接或数字 ID。');
     return n;
   }
   function button(label,action){
@@ -72,7 +74,9 @@ const soundDesk=(()=>{
     feedback('正在分批读取网易云歌单，请保持页面打开…');
     const r=await api({action:'import',number:id});
     await load();$('list-number').value='';
-    return '已同步 '+r.count+' 首歌曲。';
+    return r.total&&r.count<r.total
+      ?'已同步 '+r.count+' 首（歌单共 '+r.total+' 首，受网易云未登录接口限制返回了部分公开曲目）。'
+      :'已同步 '+r.count+' 首歌曲。';
   }
   async function load(){
     const data=await api();tracks=data.items;
