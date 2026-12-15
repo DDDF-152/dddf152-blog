@@ -1,4 +1,4 @@
-import {livePosts,onlineId} from './writer.mjs';
+import {photos,livePosts,onlineId} from './writer.mjs';
 import shell,{archiveShell} from './shell.mjs';
 
 const names={essay:'长文',book:'读书',life:'随笔'};
@@ -12,6 +12,24 @@ function reader(p){
   const values={EXTRA:extra,BODY:p.body,TITLE:esc(p.title),CATEGORY:names[p.category],DATE:date(p),
     ID:p.id,CLASS:p.category,MINUTES:p.minutes};
   return shell.replace(/@@([A-Z]+)@@/g,(_,k)=>values[k]??'');
+}
+function photoWall(html,items){
+  const groups=new Map();
+  const tiles=items.map(({url,title,album,description})=>{
+    if(album)groups.set(album,(groups.get(album)||0)+1);
+    return '<section class="tile" data-group="'+esc(album)+'"><img src="'+esc(url)+'" loading="lazy" alt="'+esc(title)+'" data-photo tabindex="0" role="button">'+
+      '<small>'+esc(album)+'</small><h2>'+esc(title)+'</h2><p>'+esc(description)+'</p></section>';
+  }).join('');
+  const tags=[...groups].map(([group,n])=>'<a href="?group='+encodeURIComponent(group)+'">'+esc(group)+' · '+n+'</a>').join('');
+  return html.replace('<div class="actions taglist">',m=>m+tags)
+    .replace(/<div class="tiles">(?:<p>暂时没有匹配的照片墙内容。<\/p>)?/,()=>'<div class="tiles">'+tiles);
+}
+function photoSummary(html,latest){
+  if(!latest)return html;
+  return html.replace(/<a (?:class="is-empty" )?href="\/explore\/photowall\/"><strong>(\d+)<\/strong>/,
+    (_,n)=>'<a href="/explore/photowall/"><strong>'+(Number(n)+latest.total)+'</strong>')
+    .replace(/(<a href="\/explore\/photowall\/">照片 )(\d+)/,(_,prefix,n)=>prefix+(Number(n)+latest.total))
+    .replace(/<a class="sheet sample-wall"[^>]*>.*?<\/a>/,()=>'<a class="sheet" href="/explore/photowall/"><img src="'+esc(latest.url)+'" alt=""><div class="sheet-copy"><div class="sheet-info">02 // 照片墙</div><h2>'+esc(latest.title)+'</h2></div></a>');
 }
 function about(html,posts){
   // Keep exported entries (including chatter) alongside public D1 articles.
@@ -83,15 +101,21 @@ export async function onlinePage(request,env,url){
     const [post]=await livePosts(env.DB,Number(match[1]),true);
     return post?response(reader(post)):response('<meta charset="utf-8"><p>文章未公开或已移除。</p><a href="/archive/">返回归档</a>',404);
   }
+  const wall=url.pathname==='/explore/photowall/';
   const isAbout=url.pathname==='/about/';
   const isArchive=url.pathname==='/archive/';
   try{
-    const [file,posts]=await Promise.all([
+    const [file,posts,pictures]=await Promise.all([
       env.ASSETS.fetch(new Request(url.origin+url.pathname,{method:request.method})),
-      livePosts(env.DB,null,isArchive&&!!url.searchParams.get('q'))
+      wall?[]:livePosts(env.DB,null,isArchive&&!!url.searchParams.get('q')),
+      isArchive?[]:photos(env.DB,wall?'all':'summary')
     ]);
-    if((!isAbout&&!posts.length)||!file.ok||request.method==='HEAD')return file;
-    return response((isAbout?about:isArchive?archive:home)(await file.text(),posts));
+    if((!isAbout&&!posts.length&&!pictures.length)||!file.ok||request.method==='HEAD')return file;
+    const html=await file.text();
+    if(wall)return response(photoWall(html,pictures));
+    const page=photoSummary(html,pictures[0]);
+    if(isAbout)return response(about(page,posts));
+    return response(posts.length?(isArchive?archive:home)(page,posts):page);
   }catch(err){console.warn('Using static index fallback',err.name)}
   return env.ASSETS.fetch(request);
 }

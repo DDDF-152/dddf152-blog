@@ -31,6 +31,10 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 .quota-bar{height:5px;background:#dce6f4;margin:6px 0 4px;overflow:hidden}
 .quota-bar i{display:block;height:100%;background:#1452cc}.quota-item.warn .quota-bar i{background:#e68a00}.quota-item.tripped .quota-bar i{background:#e01e5a}
 @media(max-width:720px){.quota-grid{grid-template-columns:1fr 1fr}}
+#photos{background:white;border-top:3px solid #1452cc;padding:4px 18px;margin:18px 0}
+#photos summary{color:#1452cc}#photo-preview{max-width:100%;max-height:220px}
+#photo-list li{display:flex;align-items:center;gap:12px;border-top:1px solid #dce6f4}
+#photo-list img{width:64px;height:54px;object-fit:cover}#photo-list span{flex:1}
 </style><link rel="stylesheet" href="/static/desk.css">
 <div class="label">DDDF152　 /　 JOURNAL</div>
 <h1>写作与站点管理</h1>
@@ -39,6 +43,20 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <button>进入后台</button><button type="button" id="logout" class="secondary">退出</button></form>
 <small>口令只在此页面使用。公开后的回复会随评论一起显示。</small>
 <div id="panel" hidden>
+<details id="photos">
+<summary>＋ 上传照片　/　管理照片墙</summary>
+<form id="photo-form">
+<small>单张最大 5 MB，支持 JPG、PNG、GIF、WebP。发布后所有人都能查看原图，请留意定位等隐私信息。</small><br>
+<input id="photo-file" type="file" required accept="image/jpeg,image/png,image/gif,image/webp" aria-label="选择照片"><br>
+<img id="photo-preview" hidden alt="照片预览"><br>
+<input id="photo-title" maxlength="100" placeholder="照片标题" aria-label="照片标题" required>
+<input id="photo-album" maxlength="40" placeholder="分组（选填）" aria-label="照片分组">
+<textarea id="photo-description" maxlength="300" placeholder="照片说明（选填）" aria-label="照片说明"></textarea>
+<button id="photo-submit">发布到照片墙</button> <a href="/explore/photowall/" target="_blank" rel="noopener">查看照片墙 ↗</a>
+</form>
+<p id="photo-status" role="status"></p>
+<small>重复上传同一张照片会更新其信息。撤下只移除照片墙展示，保留存储文件和文章引用。</small>
+<ul id="photo-list"></ul></details>
 <section id="studio">
 <div class="studio-top"><div><div class="label">01 / WRITING</div><h2>我的文章</h2></div>
 <button id="compose">＋ 写文章</button></div>
@@ -253,15 +271,71 @@ async function show(before=''){
     next.onclick=()=>show(result.items.at(-1).id);
   }catch(e){note.textContent=e.message}
 }
+const photoDesk=(()=>{
+  const form=byId('photo-form'),file=byId('photo-file'),preview=byId('photo-preview'),msg=byId('photo-status');
+  const api=data=>call('',data,'/api/studio/photos');
+  function clear(){
+    if(preview.src)URL.revokeObjectURL(preview.src);
+    preview.removeAttribute('src');preview.hidden=true;
+  }
+  function reset(){
+    clear();form.reset();byId('photos').open=false;msg.textContent='';
+    byId('photo-list').replaceChildren();byId('photo-submit').disabled=false;
+  }
+  async function load(){
+    const {items}=await api();
+    draw('photo-list',items,(li,item)=>{
+      const img=el('img',''),btn=el('button','撤下');
+      img.src=item.url;img.loading='lazy';img.alt=item.title;btn.className='secondary';
+      btn.onclick=async()=>{
+        if(!confirm('从照片墙撤下「'+item.title+'」？'))return;
+        const started=session;btn.disabled=true;
+        try{await api({action:'remove',id:item.id});msg.textContent='已撤下。';await load()}
+        catch(err){if(started===session)msg.textContent=err.message;btn.disabled=false}
+      };
+      li.append(img,el('span',item.title+(item.album?' · '+item.album:'')),btn);
+    });
+  }
+  byId('photos').ontoggle=e=>{
+    const started=session;
+    if(e.target.open)load().catch(err=>{if(started===session)msg.textContent=err.message});
+  };
+  file.onchange=()=>{
+    clear();msg.textContent='';
+    const f=file.files[0];if(!f)return;
+    if(f.size>5242880){msg.textContent='照片超过 5 MB，请压缩后重试。';file.value='';return}
+    preview.src=URL.createObjectURL(f);preview.hidden=false;
+    byId('photo-title').value=f.name.replace(/[.][^.]+$/,'').slice(0,100);
+  };
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const started=session,f=file.files[0],btn=byId('photo-submit');
+    if(!f||btn.disabled)return;
+    const data={action:'publish',title:byId('photo-title').value.trim(),album:byId('photo-album').value,description:byId('photo-description').value};
+    if(!data.title){msg.textContent='请填写标题。';return}
+    btn.disabled=true;msg.textContent='正在上传…';
+    try{
+      const r=await fetch('/api/studio/image',{method:'POST',headers:{Authorization:'Bearer '+key.value.trim(),'Content-Type':f.type},body:f});
+      const result=await r.json();
+      if(started!==session)return;
+      if(!r.ok)throw Error(result.error);
+      await api({...data,url:result.url});
+      if(file.files[0]===f){clear();form.reset()}
+      msg.textContent='已发布到照片墙。';await load();
+    }catch(err){if(started===session)msg.textContent=err.message}
+    finally{if(started===session)btn.disabled=false}
+  };
+  return {reset};
+})();
 auth.onsubmit=async e=>{
-  e.preventDefault();if(!desk.leave())return;session++;desk.reset();panel.hidden=true;list.replaceChildren();op.textContent='';
+  e.preventDefault();if(!desk.leave())return;session++;photoDesk.reset();desk.reset();panel.hidden=true;list.replaceChildren();op.textContent='';
   try{await overview();await Promise.all([desk.load(),show()])}catch(error){note.textContent=error.message}
 };
 state.onchange=()=>{if(key.value)show()};
 document.querySelector('#logout').onclick=()=>{
   if(!desk.leave())return;
   desk.reset();
-  session++;key.value='';panel.hidden=true;list.replaceChildren();next.hidden=true;
+  photoDesk.reset();session++;key.value='';panel.hidden=true;list.replaceChildren();next.hidden=true;
   for(const id of ['inbox','people','posts'])byId(id).replaceChildren();
   note.textContent='已退出。';
 };

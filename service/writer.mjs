@@ -56,6 +56,35 @@ export async function combinedArticles(env,id,staticArticles){
   const other=base.ok?(await base.json()).items:[];
   return json({items:[...posts,...other].sort((a,b)=>Date.parse(b.published)-Date.parse(a.published))});
 }
+export async function photos(db,mode='all',path=''){
+  const query=mode==='exists'?'SELECT 1 FROM wall_photos WHERE url=?':
+    mode==='summary'?'SELECT url,title,(SELECT COUNT(*) FROM wall_photos) AS total FROM wall_photos ORDER BY id DESC LIMIT 1':
+    'SELECT * FROM wall_photos ORDER BY id DESC';
+  try{
+    const stmt=db.prepare(query);
+    return (await (mode==='exists'?stmt.bind(path):stmt).all()).results;
+  }catch(e){if(/no such table: (?:main\.)?wall_photos/i.test(e.message))return [];throw e}
+}
+export async function photoStudio(env,post,data){
+  const db=env.DB;
+  if(!post)return json({items:await photos(db)});
+  if(data.action==='remove'&&Number.isSafeInteger(data.id)){
+    await db.prepare('DELETE FROM wall_photos WHERE id=?').bind(data.id).run();
+    return json({ok:true});
+  }
+  const {url,title,album='',description=''}=data;
+  const file=typeof url==='string'&&imagePath.exec(url);
+  if(data.action!=='publish'||!file||typeof title!=='string'||!title.trim()||title.length>100||
+     typeof album!=='string'||album.length>40||typeof description!=='string'||description.length>300)
+    return error('请检查照片、标题和分组。');
+  const gate=await allowR2Read(env,1);
+  if(!gate.allowed)return error(gate.error,503);
+  if(!await env.IMAGES.head('writing/'+file[1]))return error('图片不存在，请重新上传。');
+  await db.prepare('CREATE TABLE IF NOT EXISTS wall_photos (id INTEGER PRIMARY KEY AUTOINCREMENT,url TEXT UNIQUE NOT NULL,title TEXT NOT NULL,album TEXT NOT NULL,description TEXT NOT NULL)').run();
+  await db.prepare('INSERT INTO wall_photos(url,title,album,description) VALUES(?,?,?,?) ON CONFLICT(url) DO UPDATE SET title=excluded.title,album=excluded.album,description=excluded.description')
+    .bind(url,title.trim(),album.trim(),description.trim()).run();
+  return json({ok:true});
+}
 export async function uploadImage(req,env){
   if(!req.body||Number(req.headers.get('Content-Length'))>maxBytes)return error('请上传 5 MB 以内的图片。',413);
   const reader=req.body.getReader(),chunks=[];
@@ -91,7 +120,7 @@ export async function uploadedImage(request,env,path,admin=false){
   if(!admin){
     const rows=await readPublished(env.DB,`SELECT id FROM online_posts WHERE live IS NOT NULL AND
       (instr(html,?)>0 OR json_extract(live,'$.cover')=?) LIMIT 1`,'src="'+path+'"',path);
-    if(!rows.length)return missing();
+    if(!rows.length&&!(await photos(env.DB,"exists",path)).length)return missing();
   }
   // Revalidate publication before letting a browser reuse a content-addressed image.
   const cache=admin?{'Cache-Control':'private, no-store'}:
