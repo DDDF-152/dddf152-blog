@@ -5,7 +5,7 @@
   function mount(fn){
     const {signal}=controller;
     const repeat=(callback,delay)=>{
-      const id=window.setInterval(callback,delay);
+      const id=window.setInterval(()=>{if(!document.hidden)callback()},delay);
       signal.addEventListener('abort',()=>clearInterval(id),{once:true});
     };
     fn(signal,repeat);
@@ -246,4 +246,20 @@ if(like)like.onsubmit=async e=>{
   }catch{alert('点赞没有成功，请刷新后重试。')}finally{btn.disabled=false}
 };
 
+});
+
+// Load math and syntax highlighting only on pages that actually use them.
+window.blogPage(()=>{
+  const prose=[...document.querySelectorAll('main .prose')];
+  if(!prose.some(p=>p.querySelector('pre code')||/\$[^$]+\$/.test(p.textContent)||
+    [...p.querySelectorAll('li')].some(li=>/^\[[ xX]\] /.test(li.textContent))))return;
+  if(window.typeset){prose.forEach(window.typeset);return}
+  if(document.querySelector('script[src="/static/reading.js"]'))return;
+  if(!document.querySelector('link[href="/static/reading.css"]')){
+    const css=document.createElement('link');
+    css.rel='stylesheet';css.href='/static/reading.css';document.head.append(css);
+  }
+  const script=document.createElement('script');
+  script.src='/static/reading.js';script.onerror=()=>script.remove();
+  document.head.append(script);
 });

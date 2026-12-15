@@ -367,14 +367,16 @@ function lyrics(){
   renderLyricsBar(true);
 }
 
+function setTimeText(node,value){if(node.textContent!==value)node.textContent=value}
 function progress(){
   if(!current||document.hidden)return;
   const hasDur=audio.duration>0&&Number.isFinite(audio.duration);
   const pct=hasDur?Math.min(100,Math.max(0,audio.currentTime*100/audio.duration)):0;
+  const elapsed=time(audio.currentTime||from),duration=time(audio.duration);
   const seek=$('#track-seek');
   if(seek){
-    $('#elapsed').textContent=time(audio.currentTime||from);
-    $('#duration').textContent=time(audio.duration);
+    setTimeText($('#elapsed'),elapsed);
+    setTimeText($('#duration'),duration);
     seek.disabled=!hasDur;
     seek.value=pct;
     seek.style.setProperty('--played',pct+'%');
@@ -382,8 +384,8 @@ function progress(){
   }
   const vfSeek=$('#vf-seek');
   if(vfSeek){
-    $('#vf-elapsed').textContent=time(audio.currentTime||from);
-    $('#vf-duration').textContent=time(audio.duration);
+    setTimeText($('#vf-elapsed'),elapsed);
+    setTimeText($('#vf-duration'),duration);
     vfSeek.disabled=!hasDur;
     vfSeek.value=pct;
     vfSeek.style.setProperty('--played',pct+'%');
@@ -393,7 +395,13 @@ function progress(){
     ring.style.strokeDashoffset=String(RING_C*(1-pct/100));
   }
   if(!audio.paused&&Date.now()-lastSave>2500){save();lastSave=Date.now()}
-  const i=lines.findLastIndex(l=>l.time<=audio.currentTime);
+  let lo=0,hi=lines.length;
+  const now=audio.currentTime;
+  while(lo<hi){
+    const mid=(lo+hi)>>>1;
+    if(lines[mid].time<=now)lo=mid+1;else hi=mid;
+  }
+  const i=lo-1;
   if(i===active)return;
   active=i;
   renderMiniLyrics();
@@ -708,6 +716,7 @@ async function fetchPage(url,signal){
   return r.text();
 }
 function warmIndexes(){
+  warmMenu();
   for(const path of ['/','/archive/']){
     if(indexes.has(path))continue;
     const request=fetchPage(path,AbortSignal.timeout(6500)).catch(()=>{
@@ -719,8 +728,22 @@ function warmIndexes(){
   }
 }
 let pages={};
-fetch('/static/nav-pages.json?v=nav3',{priority:'low'})
-  .then(r=>r.ok?r.json():{}).then(data=>{if(data&&typeof data==='object')pages=data}).catch(()=>{});
+let warming=false;
+function warmMenu(){
+  if(warming)return;
+  warming=true;
+  fetch('/static/nav-pages.json?v=perf1',{priority:'low'})
+    .then(r=>r.json()).then(data=>{
+      const {chunks,paths}=data;
+      if(paths&&chunks)for(const [path,ids] of Object.entries(paths)){
+        pages[path]=ids.map(i=>chunks[i]).join('');
+      }
+    }).catch(()=>{warming=false});
+}
+for(const event of ['pointerover','focusin','pointerdown']){
+  document.querySelector('header')?.addEventListener(event,warmMenu,{once:true,passive:true});
+}
+if(!navigator.connection?.saveData)setTimeout(warmMenu,1500);
 function cancelVisit(){
   pending?.abort();
   pending=null;
@@ -749,13 +772,12 @@ async function visit(target,back=false){
     const next=new DOMParser().parseFromString(html,'text/html');
     if(task.signal.aborted)return;
     if(!next.querySelector('main')||!next.querySelector('#player')||!next.querySelector('script[data-online]'))throw Error('layout');
-    const css=['/static/home.css','/static/reading.css'];
+    const css=['/static/home.css'];
     for(const path of css){
       const match='link[href="'+path+'"]',link=next.querySelector(match);
       if(link&&!$(match))document.head.insertBefore(link,$('link[href="/static/player.css"]'));
       if(!link)$(match)?.remove();
     }
-    const reading=next.querySelector('script[src="/static/reading.js"]');
     $('#search-index')?.remove();
     const index=next.querySelector('#search-index');if(index)document.head.append(index);
     if(!back){
@@ -772,12 +794,6 @@ async function visit(target,back=false){
     next.querySelector('#player').remove();
     note.before(...Array.from(next.body.childNodes));
     window.remountBlog();
-    if(reading){
-      if(window.typeset)document.querySelectorAll('.prose').forEach(window.typeset);
-      else if(!$('script[src="/static/reading.js"]')){
-        const script=el('script','');script.src='/static/reading.js';document.head.append(script);
-      }
-    }
     mount();
     const anchor=document.getElementById(target.hash.slice(1));
     if(anchor)anchor.scrollIntoView();else scrollTo({top:back?history.state?.scroll||0:0,behavior:'instant'});

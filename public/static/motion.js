@@ -159,6 +159,7 @@ window.blogPage((signal) => {
       };
     });
 
+    const moving=new Set();
     let raf = 0, last = 0;
 
     function tick(now) {
@@ -166,11 +167,25 @@ window.blogPage((signal) => {
       const dt = last ? Math.min(0.04, (now - last) / 1000) : 0.016;
       last = now;
       let alive = false;
-      for (const s of states) {
+      for (const s of moving) {
+        if(s.dirty){
+          s.dirty=false;
+          const r = s.card.getBoundingClientRect();
+          if (!r.width || !r.height) { moving.delete(s); continue; }
+          const nx = clamp((s.x - r.left) / r.width, 0, 1);
+          const ny = clamp((s.y - r.top) / r.height, 0, 1);
+          s.sheen.style.setProperty('--mx', (nx * 100).toFixed(1) + '%');
+          s.sheen.style.setProperty('--my', (ny * 100).toFixed(1) + '%');
+          if (!s.hover) { s.hover = true; s.card.dataset.tilting = 'true'; }
+          // Restrained Graphic Realism tilt (±2.6 deg max)
+          s.rx.target = (0.5 - ny) * 5.2;
+          s.ry.target = (nx - 0.5) * 5.2;
+          s.ty.target = -3;
+        }
         const a = stepSpring(s.rx, 175, 16, dt);
         const b = stepSpring(s.ry, 175, 16, dt);
         const c = stepSpring(s.ty, 195, 17, dt);
-        if (a || b || c) alive = true;
+        if (a || b || c) alive = true; else moving.delete(s);
         if (s.rx.value === 0 && s.ry.value === 0 && s.ty.value === 0) {
           s.card.style.transform = '';
         } else {
@@ -189,21 +204,12 @@ window.blogPage((signal) => {
     for (const s of states) {
       s.card.addEventListener('pointermove', e => {
         if (e.pointerType === 'touch' || reduced()) return;
-        const r = s.card.getBoundingClientRect();
-        if (!r.width || !r.height) return;
-        const nx = clamp((e.clientX - r.left) / r.width, 0, 1);
-        const ny = clamp((e.clientY - r.top) / r.height, 0, 1);
-        s.sheen.style.setProperty('--mx', (nx * 100).toFixed(1) + '%');
-        s.sheen.style.setProperty('--my', (ny * 100).toFixed(1) + '%');
-        s.hover = true;
-        s.card.dataset.tilting = 'true';
-        // Restrained Graphic Realism tilt (±2.6 deg max)
-        s.rx.target = (0.5 - ny) * 5.2;
-        s.ry.target = (nx - 0.5) * 5.2;
-        s.ty.target = -3;
+        s.x=e.clientX; s.y=e.clientY; s.dirty=true;
+        moving.add(s);
         kick();
       }, { signal });
       s.card.addEventListener('pointerleave', () => {
+        moving.add(s); s.dirty=false;
         s.hover = false;
         s.card.dataset.tilting = 'false';
         s.rx.target = 0; s.ry.target = 0; s.ty.target = 0;
@@ -243,6 +249,7 @@ window.blogPage((signal) => {
     }
     if (!stacks.length) return;
 
+    const moving=new Set();
     let raf = 0, last = 0;
 
     function paintStack(s) {
@@ -251,7 +258,7 @@ window.blogPage((signal) => {
         if (i === 0) return;
         // Collapsed: gently overlapping (-7px each); Expanded: crisp 6px gap
         const tx = (-7 * (1 - p) + 6 * p) * i;
-        tag.style.transform = `translate3d(${tx.toFixed(2)}px,0,0)`;
+        tag.style.transform = `translateX(${tx.toFixed(2)}px)`;
         tag.style.zIndex = String(s.tags.length - i);
       });
     }
@@ -261,8 +268,8 @@ window.blogPage((signal) => {
       const dt = last ? Math.min(0.04, (now - last) / 1000) : 0.016;
       last = now;
       let alive = false;
-      for (const s of stacks) {
-        if (stepSpring(s.spring, 175, 19, dt)) alive = true;
+      for (const s of moving) {
+        if (stepSpring(s.spring, 175, 19, dt)) alive = true; else moving.delete(s);
         paintStack(s);
       }
       if (alive) raf = requestAnimationFrame(tick);
@@ -274,12 +281,12 @@ window.blogPage((signal) => {
       const expand = () => {
         s.spring.target = 1;
         if (reduced()) { s.spring.value = 1; s.spring.velocity = 0; paintStack(s); }
-        else if (!raf) raf = requestAnimationFrame(tick);
+        else { moving.add(s); if (!raf) raf = requestAnimationFrame(tick); }
       };
       const collapse = () => {
         s.spring.target = 0;
         if (reduced()) { s.spring.value = 0; s.spring.velocity = 0; paintStack(s); }
-        else if (!raf) raf = requestAnimationFrame(tick);
+        else { moving.add(s); if (!raf) raf = requestAnimationFrame(tick); }
       };
       s.row.addEventListener('pointerenter', expand, { signal });
       s.row.addEventListener('pointerleave', collapse, { signal });
@@ -387,13 +394,12 @@ window.blogPage((signal) => {
     }
 
     function select(idx, snap = false) {
+      buttons[active].classList.remove('is-active');
+      buttons[active].removeAttribute('aria-current');
       active = clamp(idx, 0, buttons.length - 1);
-      buttons.forEach((b, i) => {
-        b.classList.toggle('is-active', i === active);
-        if (i === active) b.setAttribute('aria-current', 'location');
-        else b.removeAttribute('aria-current');
-      });
       const btn = buttons[active];
+      btn.classList.add('is-active');
+      btn.setAttribute('aria-current','location');
       target = btn.offsetTop + btn.offsetHeight / 2;
       if (snap || reduced()) {
         y = target; vel = 0; roll = 0;
@@ -424,28 +430,39 @@ window.blogPage((signal) => {
       }
     }
 
+    const wide=matchMedia('(min-width:1281px)');
+    let scrollFrame=0;
     function onScroll() {
-      const rect = prose.getBoundingClientRect();
-      const progress = clamp(Math.round(100 * (innerHeight * 0.65 - rect.top) / Math.max(rect.height, 1)), 0, 100);
-      pct.textContent = progress + '%';
-      let next = 0;
-      for (let i = 0; i < headings.length; i++) {
-        if (headings[i].getBoundingClientRect().top <= 136) next = i;
+      scrollFrame=0;
+      if(!wide.matches)return;
+      const rect=prose.getBoundingClientRect();
+      const progress=clamp(Math.round(100*(innerHeight*.65-rect.top)/Math.max(rect.height,1)),0,100);
+      // Headings follow document order. Only measure the binary search path.
+      let lo=0,hi=headings.length;
+      while(lo<hi){
+        const mid=(lo+hi)>>>1;
+        if(headings[mid].getBoundingClientRect().top<=136)lo=mid+1;else hi=mid;
       }
-      if (scrollY + innerHeight >= document.documentElement.scrollHeight - 8) next = headings.length - 1;
-      if (next !== active) select(next);
-      else if (!reduced() && !raf) raf = requestAnimationFrame(tick);
+      const next=scrollY+innerHeight>=document.documentElement.scrollHeight-8?headings.length-1:Math.max(0,lo-1);
+      if(pct.textContent!==progress+'%')pct.textContent=progress+'%';
+      if(next!==active)select(next);
+      else if(!reduced()&&!raf)raf=requestAnimationFrame(tick);
     }
-
-    addEventListener('scroll', onScroll, { passive: true, signal });
-    addEventListener('resize', () => select(active, true), { signal });
-    requestAnimationFrame(() => {
-      select(0, true);
-      onScroll();
+    function schedule(){
+      if(wide.matches&&!scrollFrame)scrollFrame=requestAnimationFrame(onScroll);
+    }
+    function resize(){
+      if(!wide.matches){cancelAnimationFrame(raf);raf=0;return}
+      select(active,true);
       aside.classList.add('is-ready');
-    });
+      schedule();
+    }
+    addEventListener('scroll',schedule,{passive:true,signal});
+    addEventListener('resize',resize,{signal});
+    resize();
 
     cleanups.push(() => {
+      cancelAnimationFrame(scrollFrame);
       if (raf) cancelAnimationFrame(raf);
       aside.remove();
       document.body.classList.remove('has-sail-toc');

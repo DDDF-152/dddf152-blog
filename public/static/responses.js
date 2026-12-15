@@ -1,4 +1,4 @@
-window.blogPage(()=>{
+window.blogPage((signal)=>{
   const box=document.querySelector('#responses');
   if(!box)return;
   const form=box.querySelector('form'),status=box.querySelector('[role=status]');
@@ -23,7 +23,7 @@ window.blogPage(()=>{
     try{
       response=await fetch(address+(before?'&before='+before:''),{
         method:body?'POST':'GET',headers,body:JSON.stringify(body),credentials:'omit',
-        signal:AbortSignal.timeout(10000),cache:'no-store'
+        signal:!body&&AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(10000),cache:'no-store'
       });
       data=await response.json();
     }catch{throw Error('互动服务暂不可用，阅读不受影响。')}

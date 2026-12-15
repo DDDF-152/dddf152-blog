@@ -93,7 +93,6 @@ header nav.has-fluid-pill [aria-current]:after{
 .gr-tilt-card{
   position:relative;
   transform-style:preserve-3d;
-  will-change:transform;
 }
 .gr-tilt-card .gr-sheen{
   position:absolute;
@@ -142,7 +141,6 @@ header nav.has-fluid-pill [aria-current]:after{
   background:var(--paper);
   box-shadow:0 1px 4px rgba(7,19,51,.08);
   transition:border-color .2s,color .2s,background-color .2s,box-shadow .2s;
-  will-change:transform;
 }
 .tag-stack .tag-px:not(:first-child){
   margin-left:0;

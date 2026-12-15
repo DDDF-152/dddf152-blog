@@ -42,13 +42,16 @@ if(toc){
     toc.append(a);toc.hidden=false;
   });
   let frame=0;
+  const bar=$('.progress'),prose=$('article .prose');
+  bar.style.cssText='width:100%;transform-origin:left';
   const progress=()=>{
     frame=0;
-    const article=$('article .prose').getBoundingClientRect();
-    $('.progress').style.width=Math.min(100,Math.max(0,100*(innerHeight-article.top)/article.height))+'%';
+    const article=prose.getBoundingClientRect();
+    bar.style.transform='scaleX('+Math.min(1,Math.max(0,(innerHeight-article.top)/Math.max(1,article.height)))+')';
   };
   addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(progress)},{passive:true,signal});
   signal.addEventListener('abort',()=>cancelAnimationFrame(frame),{once:true});
+  addEventListener('resize',progress,{signal});
   progress();
 }
 const lightbox=$('#lightbox');
@@ -79,7 +82,7 @@ if(hero){
   };
   swap();
   const delay=Number($('#sky').dataset.interval);
-  if(!reduced && delay)setInterval(swap,Math.max(delay,4)*1000);
+  if(!reduced && delay && Object.values(wallpapers).some(files=>files.length>1))setInterval(swap,Math.max(delay,4)*1000);
   const lines=read('announcements').filter(Boolean);
   if(lines.length&&!reduced){
     let n=0;
@@ -116,7 +119,7 @@ all('.deck').forEach(deck=>{
     dots[current].setAttribute('aria-pressed','true');
   }
   dots.forEach((b,i)=>b.onclick=()=>select(i));
-  if(!reduced && Number(deck.dataset.rotate))setInterval(()=>{
+  if(!reduced && sheets.length>1 && Number(deck.dataset.rotate))setInterval(()=>{
     if(!document.hidden && !deck.matches(':hover,:focus-within'))select(current+1);
   },1000*Math.max(4,Number(deck.dataset.rotate)));
 });
