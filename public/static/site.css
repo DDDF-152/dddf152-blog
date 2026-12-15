@@ -1,26 +1,26 @@
-/* Graphic Realism Typography: KH Interference (Self-Hosted Hook) + Self-Hosted Latin Industrial .woff2 + IBM Plex Sans SC Bold/Regular */
+/* Graphic Realism Typography: KH Interference (Hook) + Self-Hosted Kode Mono .woff2 (Octagonal Monospace) + IBM Plex Sans SC Bold/Regular */
 @font-face{font-family:"KH Interference";src:local("KH Interference Regular"),local("KHInterference-Regular"),local("KH Interference");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"KH Interference";src:local("KH Interference Bold"),local("KHInterference-Bold"),local("KH Interference Regular"),local("KHInterference-Regular"),local("KH Interference");font-weight:700;font-style:normal;font-display:swap}
 
 @font-face{
-  font-family:"Chakra Petch";
-  src:url("fonts/chakra-petch-latin-600-normal.woff2") format("woff2");
+  font-family:"Kode Mono";
+  src:url("fonts/kode-mono-latin-400-normal.woff2") format("woff2");
+  font-weight:400;
+  font-style:normal;
+  font-display:swap;
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face{
+  font-family:"Kode Mono";
+  src:url("fonts/kode-mono-latin-600-normal.woff2") format("woff2");
   font-weight:600;
   font-style:normal;
   font-display:swap;
   unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 @font-face{
-  font-family:"Chakra Petch";
-  src:url("fonts/chakra-petch-latin-700-normal.woff2") format("woff2");
-  font-weight:700;
-  font-style:normal;
-  font-display:swap;
-  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
-@font-face{
-  font-family:"Barlow Condensed";
-  src:url("fonts/barlow-condensed-latin-700-normal.woff2") format("woff2");
+  font-family:"Kode Mono";
+  src:url("fonts/kode-mono-latin-700-normal.woff2") format("woff2");
   font-weight:700;
   font-style:normal;
   font-display:swap;
@@ -34,8 +34,8 @@
 }
 
 :root{
-  --font-brand:"KH Interference","Chakra Petch","JetBrains Mono",Consolas,monospace;
-  --brand-tracking:-.035em;
+  --font-brand:"KH Interference","Kode Mono","JetBrains Mono",Consolas,monospace;
+  --brand-tracking:-.02em;
   --bg:#f2f5fa;
   --paper:#ffffff;
   --ink:#070d1f;
@@ -51,7 +51,7 @@
   --yellow:#ffd600;
   --tint:#e5edfc;
   --grid:rgba(0,47,167,.06);
-  --font-display:"KH Interference","Chakra Petch","Barlow Condensed","DIN Condensed","Arial Narrow",sans-serif;
+  --font-display:"KH Interference","Kode Mono","JetBrains Mono",monospace;
   --font-head:"FZRuiZhengHeiS-EB-GB","方正锐正黑_GBK","FZRuiZhengHei","HYQiHei-70S","HYQiHei","汉仪旗黑","IBM Plex Sans SC","HarmonyOS Sans SC","Hiragino Sans GB","PingFang SC","Microsoft YaHei",sans-serif;
   --font-body:"IBM Plex Sans SC","HarmonyOS Sans SC","Hiragino Sans GB","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   --font-code:"Maple Mono CN","Maple Mono NF CN","Sarasa Mono SC","Sarasa Term SC","JetBrains Mono","Cascadia Code",Consolas,monospace;
