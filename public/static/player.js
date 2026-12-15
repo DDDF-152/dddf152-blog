@@ -8,10 +8,6 @@ const el=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text
 function button(text,handler,cls){
   const b=el('button',text,cls);b.type='button';b.onclick=handler;return b;
 }
-function outbound(text,kind,id){
-  const a=el('a',text,'music-link');a.href='https://music.163.com/'+kind+'?id='+encodeURIComponent(id);
-  a.target='_blank';a.rel='noopener noreferrer';return a;
-}
 const get=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('journal.'+key))??fallback}catch{return fallback}};
 const put=(key,data)=>{try{localStorage.setItem('journal.'+key,JSON.stringify(data))}catch{}};
 const preview=[
@@ -22,7 +18,7 @@ const library=new Map(),modes=['顺序','单曲','随机'];
 let lists=[],queue=[],allIds=[],current,selected=false,mode=Number(get('order',0))||0;
 let lines=[],active=-1,from=0,retry=0,failed=false,skipTimer,loadTimer,lastSave=0,master=true;
 const label=t=>t.title+(t.artist?' · '+t.artist:'');
-const url=t=>t.url||'https://music.163.com/song/media/outer/url?id='+t.number+'.mp3';
+const url=t=>t.url||'';
 const time=t=>Number.isFinite(t)?[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':'):'--:--';
 const note=el('div','','music-notice');note.hidden=true;note.setAttribute('role','status');player.before(note);
 const dialog=el('dialog','','music-dialog');dialog.id='music-queue';dialog.setAttribute('aria-label','播放队列');
@@ -36,7 +32,6 @@ function saveQueue(){
 }
 function info(message,track){
   note.replaceChildren(el('span',message));note.hidden=!message;
-  if(track?.number)note.append(outbound('去网易云 ↗','song',track.number));
   if(track)note.append(button('下一首',()=>step(1)),button('站内试听',()=>choose('ambient-a')));
   note.append(button('关闭',()=>{note.hidden=true;clearTimeout(skipTimer)}));
 }
@@ -120,7 +115,6 @@ function draw(){
   const now=$('#music-current');
   if(now){
     now.replaceChildren(el('strong',label(current)));
-    if(current.number)now.append(outbound('网易云 ↗','song',current.number));
   }
   lyrics();state();progress();
 }
@@ -129,7 +123,7 @@ function error(){
   if(failed||!current||!selected)return;
   failed=true;clearTimers();
   const advance=mode!==1&&queue.length>1&&retry<Math.min(2,queue.length-1);
-  const msg=current.number&&!current.url?'网易云外链暂不可用':'音源暂不可用';
+  const msg='音频暂不可用';
   info(msg+(advance?'，即将尝试下一首。':'，请换一首或选择站内试听。'),current);
   if(advance)skipTimer=setTimeout(()=>{retry++;step(1,true)},2600);
   state();
@@ -228,17 +222,11 @@ function gallery(){
   section.classList.add('music-room');
   const heading=section.querySelector('h1');
   heading.textContent='音乐馆';
-  const source=el('div','','music-source');
-  if(lists.length){
-    source.append(el('strong',lists[0].name),outbound('网易云歌单 ↗','playlist',lists[0].id));
-    heading.after(source);
-  }
   const controls=el('div','','music-controls'),select=el('select',''),count=el('small','');
-  select.setAttribute('aria-label','选择歌单');
+  select.setAttribute('aria-label','选择曲库');
   select.add(new Option('全部音乐',''));
-  for(const list of lists)select.add(new Option(list.name,list.id));
   select.add(new Option('站内试听','preview'));
-  const ownerLink=el('span',''),now=el('div','','music-current');now.id='music-current';
+  const now=el('div','','music-current');now.id='music-current';
   lyricBox.before(now);
   const frame=el('div','','music-grid'),lyricsCard=lyricBox.closest('.tile');
   tiles.before(controls,frame);frame.append(tiles,lyricsCard);tiles.className='music-results';
@@ -254,9 +242,6 @@ function gallery(){
       return (!select.value||select.value==='preview'||t.lists?.includes(select.value))&&label(t).toLowerCase().includes(q);
     });
     count.textContent=visible.length+' 首';
-    ownerLink.replaceChildren();
-    const l=lists.find(l=>l.id===select.value&&l.id!==lists[0]?.id);
-    if(l)ownerLink.append(outbound('原歌单 ↗','playlist',l.id));
     tiles.replaceChildren();
     for(const id of visible.slice(0,take)){
       const t=library.get(id),row=el('div','','music-row'),art=el('img',''),names=el('div','','music-names');
@@ -264,19 +249,18 @@ function gallery(){
       art.onerror=()=>{art.onerror=null;art.src='/static/night.jpg'};
       art.src=t.cover||'/static/night.jpg';
       row.dataset.song=id;
-      names.append(el('strong',t.title),el('small',t.artist||'独立音乐'));
-      if(t.number)names.append(outbound('网易云 ↗','song',t.number));
+      names.append(el('strong',t.title),el('small',t.artist||'R2 曲库'));
       row.append(art,names,button('播放',()=>toggle(id),'song-play'),button('下一首',()=>queueNext(id)));
       tiles.append(row);
     }
     if(visible.length>take)tiles.append(button('显示更多',()=>{take+=30;render()},'btn'));
-    if(!visible.length)tiles.append(el('p','没有匹配的歌曲。请尝试其他关键词。'));
+    if(!visible.length)tiles.append(el('p','还没有匹配的歌曲，可以在管理后台上传 R2 音乐或点击「站内试听」。'));
     state();
   }
   controls.append(select,button('播放全部',()=>{
     if(!visible.length)return;
     queue=visible.slice();master=false;choose(queue[0]);saveQueue();
-  },'btn'),button('播放队列',showQueue),button('站内试听',()=>{select.value='preview';filter();choose('ambient-a')}),count,ownerLink);
+  },'btn'),button('播放队列',showQueue),button('站内试听',()=>{select.value='preview';filter();choose('ambient-a')}),count);
   const filter=()=>{
     take=30;const query=new URLSearchParams();
     if(search.value)query.set('q',search.value);
@@ -314,7 +298,9 @@ async function init(){
       const data=await res.json();items=data.items;lists=data.lists;
     }catch{if($('#home-radio')||$('#lyrics'))info('在线曲库暂不可用，当前可播放站内曲目。')}
   }
-  for(const t of [...items,...local])library.set(String(t.id),{...t,id:String(t.id)});
+  for(const t of [...items,...local]){
+    if(t.url&&!String(t.url).includes('music.163.com'))library.set(String(t.id),{...t,id:String(t.id)});
+  }
   allIds=[...library.keys()];
   for(const t of preview)library.set(t.id,t);
   if(!allIds.length)allIds=preview.map(t=>t.id);

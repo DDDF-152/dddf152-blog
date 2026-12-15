@@ -66,6 +66,14 @@ body{padding:0 10px}#auth input{flex-basis:100%}#auth button,#auth select{paddin
 .music-scope button[aria-pressed=true]{background:#e4edff;color:var(--blue);border-color:var(--blue)}
 .danger-btn{color:#ae2942!important;border-color:#e8b4be!important}
 .danger-btn:hover{background:#fff0f3!important}
+.batch-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;margin:10px 0;background:#f4f7ff;border:1px solid var(--line);font-size:13.5px}
+.batch-bar button{padding:4px 10px;font-size:13px;margin:0}
+.batch-bar span{color:#435775;margin-right:auto;font:600 13px/1 Consolas,monospace}
+.batch-check{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;color:var(--ink)}
+.batch-check input,.row-pick,.msg-pick{width:16px;height:16px;margin:0;accent-color:var(--blue);flex:none;cursor:pointer}
+#sound-desk li>:first-child{flex:none!important}
+#sound-desk li>span{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
+.msg-card-head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
 #music-note{position:sticky;bottom:0;background:white;color:var(--blue);margin:0;padding:6px 0}
 #music-note:empty{display:none}
 .music-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px 20px}

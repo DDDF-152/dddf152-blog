@@ -133,6 +133,25 @@ export async function studio(env,url,post,data){
     return row?json(unpack(row)):missing();
   }
   const {action,version}=data;
+  if(action==='batch'){
+    const op=data.op;
+    if(!['withdraw','delete'].includes(op))return error('未知批量操作。');
+    if(!Array.isArray(data.ids)||!data.ids.length||data.ids.length>100)return error('请选择 1 到 100 篇文章。');
+    const rowIds=[...new Set(data.ids.filter(n=>onlineId(n)).map(n=>n-OFFSET))];
+    if(!rowIds.length)return error('没有有效的文章编号。');
+    const now=new Date().toISOString();
+    let affected=0;
+    for(const rid of rowIds){
+      if(op==='delete'){
+        const r=await db.prepare('DELETE FROM online_posts WHERE id=?').bind(rid).run();
+        affected+=Number(r.meta?.changes||0);
+      }else{
+        const r=await db.prepare('UPDATE online_posts SET published=NULL, live=NULL, html=NULL, live_version=NULL, updated=?, version=version+1 WHERE id=? AND live IS NOT NULL').bind(now,rid).run();
+        affected+=Number(r.meta?.changes||0);
+      }
+    }
+    return json({ok:true,op,affected});
+  }
   if(!['draft','publish','withdraw','delete'].includes(action))return error('未知操作。');
   if(!Number.isSafeInteger(version)||!(onlineId(id)&&version>0||id===0&&version===0))return error('文章版本无效。');
   const now=new Date().toISOString();

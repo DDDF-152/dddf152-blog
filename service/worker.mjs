@@ -124,6 +124,16 @@ async function handle(request,env){
       const rows=await db.prepare('SELECT * FROM messages WHERE state=? AND id<? ORDER BY id DESC LIMIT 31').bind(state,before).all();
       return send({items:rows.results.slice(0,30),more:rows.results.length>30});
     }
+    if(data.action==='batch'){
+      if(!['visible','hidden'].includes(data.state)||!Array.isArray(data.ids)||!data.ids.length||data.ids.length>100)
+        return fail('批量审核参数有误。');
+      const ids=[...new Set(data.ids.filter(n=>Number.isSafeInteger(n)&&n>0))];
+      if(!ids.length)return fail('没有有效的留言编号。');
+      const marks=ids.map(()=>'?').join(',');
+      const result=await db.prepare('UPDATE messages SET state=? WHERE id IN ('+marks+')').bind(data.state,...ids).run();
+      if(result.meta.changes)await dispatch(env);
+      return send({ok:true,affected:result.meta.changes});
+    }
     if(!['visible','hidden'].includes(data.state)||!Number.isSafeInteger(data.id)||
        typeof data.reply!=='string'||data.reply.length>1500)return fail('审核参数有误。');
     const result=await db.prepare('UPDATE messages SET state=?,reply=? WHERE id=?')

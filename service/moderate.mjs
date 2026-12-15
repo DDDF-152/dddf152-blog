@@ -43,6 +43,12 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <div class="studio-top"><div><div class="label">01 / WRITING</div><h2>我的文章</h2></div>
 <button id="compose">＋ 写文章</button></div>
 <div id="desk-list"><small id="writing-total"></small><div class="filters"><button data-scope="all" aria-pressed="true">全部</button><button data-scope="draft">草稿</button><button data-scope="live">已发布</button></div>
+<div class="batch-bar" id="post-batch" hidden>
+<label class="batch-check"><input type="checkbox" id="post-select-all">全选当前</label>
+<span id="post-selected">已选 0 篇</span>
+<button type="button" id="post-batch-withdraw" class="secondary" disabled>批量撤回</button>
+<button type="button" id="post-batch-delete" class="secondary danger-btn" disabled>批量删除</button>
+</div>
 <ul id="manuscripts"></ul></div>
 <section id="workspace" hidden>
 <div class="studio-top"><button class="subtle" id="back">← 文章列表</button><small id="state"></small></div>
@@ -64,33 +70,37 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <p id="writing-note" role="status"></p>
 </section>
 <section id="sound-desk">
-<div class="studio-top"><div><div class="label">02 / SOUNDTRACK</div><h2>音乐管理</h2></div>
-<div class="music-head-actions"><button id="music-quick-add">＋ 添加歌曲</button><button id="music-open" class="secondary">管理曲库</button></div></div>
+<div class="studio-top"><div><div class="label">02 / SOUNDTRACK · R2</div><h2>音乐管理（R2 私有曲库）</h2></div>
+<div class="music-head-actions"><button id="music-quick-add">＋ 添加歌曲</button><button id="music-batch-upload" class="secondary">＋ 批量上传到 R2</button><button id="music-open" class="secondary">管理曲库</button></div></div>
+<input type="file" id="music-multi-files" hidden multiple accept=".mp3,.m4a,.flac,.ogg,.wav">
 <div id="music-pane" hidden>
 <div class="music-tools"><button id="music-new">＋ 添加歌曲</button><a href="/explore/music/" target="_blank" rel="noopener">查看音乐馆 ↗</a><button id="music-purge-r2" class="secondary danger-btn">清空 R2 全部音乐</button></div>
-<details id="music-import"><summary>网易云歌单 · 导入与管理</summary>
-<div id="music-lists"></div>
-<div class="music-tools"><input id="list-number" aria-label="网易云歌单链接或 ID" placeholder="公开歌单链接或数字 ID"><button id="list-add">导入歌单</button></div>
-<small>仅导入公开歌单目录（受网易云版权限制，VIP 歌曲仅可跳转原站收听）。如需移除默认导入的网易云歌单，可点击上方「移除歌单」。</small>
-</details>
 <section id="music-edit" hidden>
 <h3 id="music-caption"></h3>
-<div class="music-tools"><input id="music-number" aria-label="网易云歌曲 ID" placeholder="可选：网易云单曲链接或 ID（仅用于自动填歌名/封面）"><button id="song-lookup" class="secondary">获取歌曲信息</button></div>
 <div class="music-fields">
 <label>歌名 *<input id="music-title" maxlength="180" placeholder="选完音频文件可自动填充"></label><label>歌手 / 作曲者<input id="music-artist" maxlength="200" placeholder="例如：椎名林檎"></label>
-<label>上传本地音频到 R2 · 最大 60 MB<input type="file" id="music-file" accept=".mp3,.m4a,.flac,.ogg,.wav"></label>
-<label>或填写 HTTPS 音频直链<input id="music-url" maxlength="2048" placeholder="https://…（上传音频后自动填入）"></label>
+<label>上传本地音频到 R2 * · 最大 60 MB<input type="file" id="music-file" accept=".mp3,.m4a,.flac,.ogg,.wav"></label>
+<label>已上传 R2 音频地址<input id="music-url" maxlength="2048" readonly placeholder="选择本地音频后自动上传到 R2"></label>
 <label>上传封面到 R2 · 最大 5 MB<input type="file" id="music-picture" accept=".png,.jpg,.jpeg,.webp,.gif"></label>
-<label>或填写封面链接<input id="music-cover" maxlength="2048" placeholder="https://…"></label>
-<label>排序权重 · 大者靠前（自建默认置顶）<input type="number" id="music-priority" min="-99999" max="99999"></label>
+<label>已上传 R2 封面地址<input id="music-cover" maxlength="2048" readonly placeholder="可选，上传后自动填入"></label>
+<label>排序权重 · 大者靠前<input type="number" id="music-priority" min="-99999" max="99999"></label>
 <label>导入歌词文件<input type="file" id="music-lrc" accept=".lrc,.txt"></label>
 </div>
 <label>歌词 · 支持 LRC 时间轴<textarea id="music-lyrics" maxlength="50000" placeholder="[00:01.20] 第一行歌词"></textarea></label>
 <label><input type="checkbox" id="music-hidden">暂不公开</label>
-<p><small>上传音频会存入你的 Cloudflare R2（受 8 GiB 免费额度熔断保护），首页播放器会自动优先播放你添加的歌曲。删除自建歌曲会同步释放 R2 空间。</small></p>
-<button id="music-save">保存并上线歌曲</button><button class="secondary" id="music-cancel">取消</button><button class="secondary danger-btn" id="music-remove">移除歌曲</button>
+<p><small>已移除全部网易云外链，仅托管你上传至 Cloudflare R2 的音频（受 8 GiB 免费熔断保护）。删除歌曲会同步物理释放 R2 空间。</small></p>
+<button id="music-save">保存并上线歌曲</button><button class="secondary" id="music-cancel">取消</button><button class="secondary danger-btn" id="music-remove">移除歌曲并释放 R2</button>
 </section>
-<div id="music-browser"><div class="music-tools"><div class="music-scope" role="group" aria-label="曲库来源筛选"><button type="button" data-music-scope="all" aria-pressed="true">全部</button><button type="button" data-music-scope="custom" aria-pressed="false">我添加的</button><button type="button" data-music-scope="netease" aria-pressed="false">网易云</button></div><input id="music-filter" type="search" placeholder="搜索歌名、歌手或 ID" aria-label="搜索曲库"><span id="music-total"></span></div>
+<div id="music-browser">
+<div class="music-tools"><div class="music-scope" role="group" aria-label="曲库状态筛选"><button type="button" data-music-scope="all" aria-pressed="true">全部</button><button type="button" data-music-scope="public" aria-pressed="false">已公开</button><button type="button" data-music-scope="hidden" aria-pressed="false">未公开</button></div><input id="music-filter" type="search" placeholder="搜索歌名或歌手" aria-label="搜索曲库"><span id="music-total"></span></div>
+<div class="batch-bar" id="music-batch" hidden>
+<label class="batch-check"><input type="checkbox" id="music-select-all">全选当前</label>
+<span id="music-selected">已选 0 首</span>
+<button type="button" id="music-batch-show" class="secondary" disabled>批量公开</button>
+<button type="button" id="music-batch-hide" class="secondary" disabled>批量隐藏</button>
+<button type="button" id="music-batch-pin" class="secondary" disabled>批量置顶</button>
+<button type="button" id="music-batch-remove" class="secondary danger-btn" disabled>批量删除并释放 R2</button>
+</div>
 <ul id="music-rows"></ul><button class="secondary" id="music-more">更多歌曲</button></div>
 </div><p role="status" id="music-note"></p></section>
 <div class="label">03 / SYSTEM</div>
@@ -111,6 +121,12 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <details><summary>本机导出的静态文章</summary><ul id="posts"></ul></details>
 <details><summary>最近互动的读者</summary><ul id="people"></ul></details>
 <h2>评论与留言审核</h2>
+<div class="batch-bar" id="msg-batch" hidden>
+<label class="batch-check"><input type="checkbox" id="msg-select-all">全选本页</label>
+<span id="msg-selected">已选 0 条</span>
+<button type="button" id="msg-batch-visible" class="secondary" disabled>批量公开</button>
+<button type="button" id="msg-batch-hidden" class="secondary danger-btn" disabled>批量隐藏</button>
+</div>
 </div>
 <p role="status" id="notice"></p><main></main><button hidden id="next">查看更多</button>
 <script>
@@ -213,15 +229,47 @@ byId('sync').onclick=()=>operate(async()=>{
     remaining=result.remaining;op.textContent='剩余 '+remaining+' 项';
   }
 });
+let msgSelected=new Set();
+function syncMsgBatch(){
+  const boxes=[...list.querySelectorAll('.msg-pick')];
+  const bar=byId('msg-batch');
+  bar.hidden=!boxes.length;
+  const checked=boxes.filter(b=>b.checked).map(b=>Number(b.value));
+  msgSelected=new Set(checked);
+  byId('msg-selected').textContent='已选 '+checked.length+' 条';
+  byId('msg-select-all').checked=boxes.length>0&&checked.length===boxes.length;
+  byId('msg-batch-visible').disabled=!checked.length;
+  byId('msg-batch-hidden').disabled=!checked.length;
+}
+byId('msg-select-all').onchange=e=>{
+  for(const b of list.querySelectorAll('.msg-pick'))b.checked=e.target.checked;
+  syncMsgBatch();
+};
+async function batchModerate(target){
+  const ids=[...msgSelected];if(!ids.length)return;
+  if(!confirm('确定将选中的 '+ids.length+' 条留言批量设为「'+(target==='visible'?'公开':'隐藏')+'」？'))return;
+  note.textContent='正在批量处理…';
+  try{
+    const r=await call('',{action:'batch',state:target,ids});
+    await show();
+    note.textContent='已批量更新 '+r.affected+' 条留言。';
+  }catch(e){note.textContent=e.message}
+}
+byId('msg-batch-visible').onclick=()=>batchModerate('visible');
+byId('msg-batch-hidden').onclick=()=>batchModerate('hidden');
 async function show(before=''){
-  if(!before)list.replaceChildren();
+  if(!before){list.replaceChildren();msgSelected.clear()}
   note.textContent='正在读取…';next.hidden=true;
   try{
     const result=await call('?state='+state.value+'&before='+before);
     for(const item of result.items){
       const card=el('article',''),reply=el('textarea','');
+      const head=el('div','');head.className='msg-card-head';
+      const pick=el('input','');pick.type='checkbox';pick.className='msg-pick';pick.value=String(item.id);
+      pick.onchange=syncMsgBatch;
+      head.append(pick,el('small',topicName(item.topic)+' · '+new Date(item.created*1000).toLocaleString()));
       reply.value=item.reply;reply.placeholder='回复（可选）';reply.maxLength=1500;
-      card.append(el('small',topicName(item.topic)+' · '+new Date(item.created*1000).toLocaleString()),el('h3',item.nickname),el('p',item.body),reply);
+      card.append(head,el('h3',item.nickname),el('p',item.body),reply);
       for(const [label,target] of [['公开并保存回复','visible'],['隐藏','hidden']]){
         const btn=el('button',label);
         btn.onclick=async()=>{
@@ -233,6 +281,7 @@ async function show(before=''){
       }
       list.append(card);
     }
+    syncMsgBatch();
     note.textContent=list.children.length?'已显示 '+list.children.length+' 条':'这里暂时没有内容。';
     next.hidden=!result.more;
     next.onclick=()=>show(result.items.at(-1).id);

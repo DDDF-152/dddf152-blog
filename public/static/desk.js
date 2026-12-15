@@ -4,6 +4,7 @@ const desk=(()=>{
   const title=$('headline'),body=$('markdown'),category=$('genre'),tags=$('keywords'),summary=$('abstract');
   const proof=$('proof'),status=$('writing-note'),work=$('workspace'),picker=$('picture');
   let current={},cover='',items=[],scope='all',dirty=false,busy=false,coverUpload=false,generation=0;
+  const selectedPosts=new Set();
   const objects=new Map();
   const api=(data,path='')=>call(path,data,'/api/studio');
   function feedback(message,bad=false){
@@ -19,25 +20,61 @@ const desk=(()=>{
     objects.clear();proof.replaceChildren();$('cover-view').removeAttribute('src');
   }
   function reset(){
-    release();items=[];current={};cover='';dirty=false;busy=false;
+    release();items=[];selectedPosts.clear();current={};cover='';dirty=false;busy=false;
     for(const input of [title,body,tags,summary,picker])input.value='';
     $('manuscripts').replaceChildren();work.hidden=true;$('desk-list').hidden=false;
+    if($('post-batch'))$('post-batch').hidden=true;
     $('compose').hidden=false;feedback('');
   }
   const label=p=>p.published?(p.modified?'已发布 · 有修改稿':'已发布'):'草稿';
+  function syncPostBatch(visible){
+    const bar=$('post-batch');if(!bar)return;
+    bar.hidden=!visible.length;
+    const valid=new Set(items.map(p=>p.id));
+    for(const id of [...selectedPosts])if(!valid.has(id))selectedPosts.delete(id);
+    const hit=visible.filter(p=>selectedPosts.has(p.id)).length;
+    $('post-select-all').checked=visible.length>0&&hit===visible.length;
+    $('post-selected').textContent='已选 '+selectedPosts.size+' 篇';
+    $('post-batch-withdraw').disabled=!selectedPosts.size;
+    $('post-batch-delete').disabled=!selectedPosts.size;
+  }
   function renderList(){
     const ul=$('manuscripts');ul.replaceChildren();
     const visible=items.filter(p=>scope==='all'||(scope==='live'?p.published:!p.published||p.modified));
     for(const p of visible){
       const row=el('li',''),open=el('button',p.title||'未命名草稿');
+      const pick=el('input','');pick.type='checkbox';pick.className='row-pick';pick.checked=selectedPosts.has(p.id);
+      pick.setAttribute('aria-label','选择 '+(p.title||'未命名草稿'));
+      pick.onchange=()=>{if(pick.checked)selectedPosts.add(p.id);else selectedPosts.delete(p.id);syncPostBatch(visible)};
       open.className='open-post';open.onclick=()=>task(async()=>{edit(await api(undefined,'?id='+p.id))});
       const badge=el('span',label(p));badge.className=p.published?'live':'draft';
-      row.append(badge,open,el('time',new Date(p.updated).toLocaleDateString('zh-CN')));
+      row.append(pick,badge,open,el('time',new Date(p.updated).toLocaleDateString('zh-CN')));
       ul.append(row);
     }
     $('writing-total').textContent=items.filter(p=>p.published).length+' 篇已发布 · '+items.filter(p=>p.modified).length+' 篇草稿';
     if(!visible.length)ul.append(el('li',scope==='all'?'还没有在线文章。点击「＋ 写文章」开始创作。':'此分类下暂无文章。'));
+    syncPostBatch(visible);
   }
+  if($('post-select-all'))$('post-select-all').onchange=e=>{
+    const visible=items.filter(p=>scope==='all'||(scope==='live'?p.published:!p.published||p.modified));
+    for(const p of visible){if(e.target.checked)selectedPosts.add(p.id);else selectedPosts.delete(p.id)}
+    renderList();
+  };
+  async function runPostBatch(op){
+    const ids=[...selectedPosts];if(!ids.length)return;
+    const msg=op==='delete'
+      ?'确定批量删除选中的 '+ids.length+' 篇文章及其草稿？删除后无法恢复。'
+      :'确定批量撤回选中的 '+ids.length+' 篇已发布文章？（稿件内容仍保留为草稿）';
+    if(!confirm(msg))return;
+    await task(async()=>{
+      const r=await api({action:'batch',op,ids});
+      selectedPosts.clear();
+      await load();
+      feedback('批量'+(op==='delete'?'删除':'撤回')+'完成：共处理 '+r.affected+' 篇。');
+    });
+  }
+  if($('post-batch-withdraw'))$('post-batch-withdraw').onclick=()=>runPostBatch('withdraw');
+  if($('post-batch-delete'))$('post-batch-delete').onclick=()=>runPostBatch('delete');
   async function load(){
     try{items=(await api()).items;renderList()}catch(e){feedback('文章列表加载失败。'+e.message,true)}
   }
