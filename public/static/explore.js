@@ -21,6 +21,30 @@ all('[data-copy],[data-share]').forEach(b=>b.onclick=async()=>{
   try{await navigator.clipboard.writeText(word);b.textContent='已复制';setTimeout(()=>b.textContent=original,1600)}
   catch{prompt('请复制',word)}
 });
+const collection=$('.channel .tiles, .channel .masonry, .channel .flow');
+const onward={
+  '/read/chatter/':['还没有发布杂谈。','读一篇长文','/archive/?kind=article'],
+  '/read/moment/':['还没有新的说说。','去留言板坐坐','/messages/'],
+  '/read/daily/':['首期选刊尚未发布。','翻阅文章归档','/archive/'],
+  '/explore/photowall/':['还没有公开的照片。','去灵境看星图','/lab/'],
+  '/explore/projects/':['还没有公开的项目。','看看友链','/explore/friends/'],
+  '/explore/friends/':['还没有收录友链。']
+};
+if(collection&&onward[location.pathname]&&!location.search&&!collection.querySelector('.tile')){
+  const [message,label,url]=onward[location.pathname];
+  const text=document.createElement('p'),link=document.createElement('a');
+  text.className='collection-empty';text.textContent=message;
+  if(url){link.href=url;link.textContent=label+' ↗';text.append(link)}
+  collection.replaceChildren(text);
+  const form=$('.channel .findrow');
+  if(form)form.hidden=true;
+}
+const issueDay=$('.issue-day');
+if(issueDay){
+  const query=new URLSearchParams(location.search).get('date');
+  const date=query&&/^\d{4}-\d{2}-\d{2}$/.test(query)?query:new Date(Date.now()+28800000).toISOString().slice(0,10);
+  issueDay.dateTime=date;issueDay.textContent=date.replaceAll('-','.');
+}
 const lab=$('#memory');
 if(lab?.closest('.lab-stage')){
   const items=all('#memory a');

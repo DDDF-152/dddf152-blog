@@ -9,11 +9,11 @@
 <link rel="stylesheet" href="https://fontsapi.zeoseven.com/389/bold/result.css">
 <link rel="stylesheet" href="https://fontsapi.zeoseven.com/389/main/result.css">
 <link rel="stylesheet" href="/static/site.css?v=font2">
-<script defer src="/static/site.js?v=vue1"></script><link rel="stylesheet" href="/static/explore.css?v=stars3">
+<script defer src="/static/site.js?v=vue1"></script><link rel="stylesheet" href="/static/explore.css?v=channels1">
 
 
 
-<script defer src="/static/explore.js?v=stars3"></script>
+<script defer src="/static/explore.js?v=channels1"></script>
 <link rel="stylesheet" href="/static/motion.css?v=vt7">
 <script defer src="/static/motion.js?v=vt7"></script>
 
@@ -47,7 +47,13 @@
 <button class="btn">搜索</button> <button type="button" onclick="this.closest('dialog').close()">取消</button></form></dialog>
 
 <main>
-<section class="wrap subpage"><div class="kicker">FRIENDS</div><h1>友链</h1>
+<section class="wrap subpage channel ch-friends"><div class="channel-title">
+
+<div class="section-code">06　/　FRIENDS</div><h1>友链</h1>
+<svg class="channel-art" viewBox="0 0 240 108" aria-hidden="true" fill="none" stroke="currentColor"><ellipse cx="85" cy="54" rx="72" ry="32" transform="rotate(-18 85 54)" stroke-width="3"/><ellipse cx="155" cy="54" rx="72" ry="32" transform="rotate(18 155 54)" stroke-width="3"/><circle cx="120" cy="66" r="8" fill="#ccff00" stroke-width="2"/></svg>
+<a class="btn" href="#apply-link">申请友链 ↘</a>
+
+</div>
 <form class="findrow"><input name="q" value="" type="search" aria-label="关键词" placeholder="搜索名称、描述或分组">
 <button class="btn">查找</button><a href="/explore/friends/">全部</a>
 </form>
@@ -55,7 +61,7 @@
 <div class="tiles"><p>暂时没有匹配的友链内容。</p></div>
 
 <section class="panel">
-<h2>申请友链</h2><p>按下面的格式留言，博主审核后可将你的网站加入友链。</p><pre>站点名：
+<h2 id="apply-link">申请友链</h2><p>按下面的格式留言，博主审核后可将你的网站加入友链。</p><pre>站点名：
 网址：
 简介：
 头像：</pre><button class="btn" data-copy="站点名：
