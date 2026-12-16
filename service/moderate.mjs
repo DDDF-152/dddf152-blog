@@ -1,6 +1,8 @@
 export const adminPage=`<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>站点管理 · DDDF152</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png?v=1">
 <style>
 body{background:#edf4fa;color:#102344;max-width:960px;margin:5vh auto;padding:0 18px;font:16px/1.7 sans-serif}
 body:before{content:"";position:fixed;inset:0 0 auto;height:4px;background:linear-gradient(90deg,#1452cc,#28c8ee,#c8fa32)}
