@@ -21,7 +21,7 @@ window.blogPage(()=>{
     return;
   }
   if(location.pathname==='/archive/')return;
-  if(!form)return;
+  if(!form||form.classList.contains('edition'))return;
   for(const input of form.querySelectorAll('[name]'))input.value=value(input.name);
   for(const key of ['group','tag']){
     if(!value(key))continue;

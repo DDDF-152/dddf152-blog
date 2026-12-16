@@ -46,11 +46,14 @@ function signature(html,title,tags){
 }
 export async function livePosts(db,id=null,full=false,kind=null){
   const columns=full==='lab'?",CASE WHEN json_extract(live,'$.signature') IS NULL THEN html END AS html":full?',html':'';
+  const types=kind?(Array.isArray(kind)?kind:[kind]):[];
+  const filter=types.length?"AND COALESCE(json_extract(live,'$.kind'),'article') IN ("+types.map(()=>'?').join(',')+") ":'';
   const sql='SELECT id,live,published'+columns+' FROM online_posts WHERE live IS NOT NULL '+
-    (id!==null?'AND id=?':(kind?"AND json_extract(live,'$.kind')=? ":'')+'ORDER BY published DESC,id DESC');
-  const rows=await readPublished(db,sql,...(id!==null?[id-OFFSET]:kind?[kind]:[]));
+    (id!==null?'AND id=?':filter+'ORDER BY published DESC,id DESC');
+  const rows=await readPublished(db,sql,...(id!==null?[id-OFFSET]:types));
   return rows.map(row=>{
     const p={kind:'article',...JSON.parse(row.live),id:row.id+OFFSET,author,published:row.published};
+    if(p.kind==='chatter')p.kind='moment';
     if(full==='lab')p.signature??=signature(row.html||'',p.title,p.tags);
     else if(full)p.body=row.html;
     return p;
@@ -169,10 +172,10 @@ function fields(data){
   if(external){
     if(typeof link!=='string'||link.length>2048||!/^https?:\/\//i.test(link)||!URL.canParse(link))return null;
   }
-  if(kind==='daily'&&(typeof issue!=='string'||issue&&(!/^\d{4}-\d\d-\d\d$/.test(issue)||!Number.isFinite(Date.parse(issue))||
+  if((kind==='daily'||kind==='article')&&(typeof issue!=='string'||issue&&(!/^\d{4}-\d\d-\d\d$/.test(issue)||!Number.isFinite(Date.parse(issue))||
     new Date(issue).toISOString().slice(0,10)!==issue)))return null;
   return {title:title.trim(),body,category,summary:summary.trim(),tags,cover,kind,inLab:!external&&data.inLab!==false,
-    issue:kind==='daily'?issue:'',link:external?new URL(link).href:''};
+    issue:kind==='daily'||kind==='article'?issue:'',link:external?new URL(link).href:''};
 }
 function unpack(row){
   return {...JSON.parse(row.draft),id:row.id+OFFSET,version:row.version,published:row.published,
@@ -189,7 +192,7 @@ export async function studio(env,url,post,data){
   const id=post?data.id:Number(url.searchParams.get('id'));
   if(!post && !url.searchParams.has('id')){
     const rows=await db.prepare(`SELECT id,version,updated,published,live_version,
-      json_extract(draft,'$.kind') kind,json_extract(draft,'$.title') title FROM online_posts ORDER BY updated DESC,id DESC`).all();
+      json_extract(draft,'$.kind') kind,json_extract(draft,'$.category') category,json_extract(draft,'$.title') title FROM online_posts ORDER BY updated DESC,id DESC`).all();
     return json({items:rows.results.map(r=>({...r,id:r.id+OFFSET,modified:r.live_version!==r.version}))});
   }
   if(!post){
@@ -234,8 +237,15 @@ export async function studio(env,url,post,data){
   if(!draft)return error('请检查标题、正文、日期和封面。项目及友链需填写完整的 http 或 https 地址。');
   if(!draft.title&&!draft.body.trim())return error('请填写标题或正文。');
   const publish=action==='publish';
-  if(publish&&draft.kind==='moment'&&!draft.title)draft.title=draft.body.trim().slice(0,32);
+  if(draft.kind==='moment'&&!draft.title){
+    draft.autoTitle=true;
+    draft.title=draft.body.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/[#>*_]+/g,'').trim().slice(0,32)||'图片动态';
+  }
   if(publish&&(!draft.title||(!draft.body.trim()&&!draft.link)))return error('发布前请填写标题和正文。');
+  if(publish&&draft.kind==='article'&&draft.issue){
+    const used=await db.prepare("SELECT id FROM online_posts WHERE live IS NOT NULL AND id<>? AND json_extract(live,'$.issue')=? LIMIT 1").bind(id?id-OFFSET:0,draft.issue).first();
+    if(used)return error('这一天已有选刊，请换一天或先清除原文的选刊日期。',409);
+  }
   const text=JSON.stringify(draft);
   let live=null,html=null;
   if(publish){
@@ -243,7 +253,7 @@ export async function studio(env,url,post,data){
     if(new TextEncoder().encode(html).length>600000)return error('文章格式过于复杂，请拆成两篇。');
     const summary=draft.summary||draft.body.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/[#>*_`\s]+/g,' ').trim().slice(0,110);
     const tags=[...new Set(draft.tags.split(/[，,\s#]+/).filter(Boolean))];
-    live=JSON.stringify({signature:signature(html,draft.title,tags),kind:draft.kind,inLab:draft.inLab,issue:draft.issue,link:draft.link,title:draft.title,category:draft.category,summary,tags,cover:draft.cover,
+    live=JSON.stringify({autoTitle:!!draft.autoTitle,signature:signature(html,draft.title,tags),kind:draft.kind,inLab:draft.inLab,issue:draft.issue,link:draft.link,title:draft.title,category:draft.category,summary,tags,cover:draft.cover,
       minutes:Math.max(1,Math.ceil(draft.body.length/400))});
   }
   let stmt;

@@ -303,3 +303,22 @@ header #explore .navgrid a:is([href="/lab/"],[href="/explore/photowall/"]):focus
   header #explore .navgrid{animation:none}
   header #explore .navgrid a{transition:none}
 }
+
+header #explore .navgrid a:last-child:nth-child(odd){grid-column:1/-1}
+.ch-daily .edition{justify-content:center;flex-wrap:wrap}
+.edition label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.edition input[type=date]{min-width:150px}
+.ch-daily .edition-pick{display:block;max-width:880px;margin:35px auto}
+.edition-pick .tile h2{line-height:1.4}
+.edition-pick .tile p{color:var(--muted)}
+.edition-pick .tile time{display:block;color:var(--blue);font:600 14px var(--font-brand)}
+
+.ch-daily .edition-pick summary{cursor:pointer;font-weight:700;padding:12px 0}
+.ch-daily .edition-pick .line time{flex-shrink:0}
+
+@media(max-width:480px){
+.ch-daily .edition label{font-size:0;gap:0}
+.ch-daily .edition input[type=date]{min-width:0;width:142px;font-size:14px;flex-basis:auto}
+.ch-daily .edition .btn{font-size:13px;padding:8px}
+.ch-daily .edition{justify-content:space-between;gap:4px}
+}

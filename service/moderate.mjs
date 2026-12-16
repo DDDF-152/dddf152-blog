@@ -69,10 +69,10 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <div id="desk-list">
 <div class="label">EXPLORE　/　探索管理</div>
 <div id="channels">
-<button data-create="chatter">＋ 杂谈</button><button data-create="moment">＋ 说说</button>
-<button data-create="daily">＋ 每日选刊</button><button data-create="projects">＋ 项目</button><button data-create="friends">＋ 友链</button>
+<button data-create="moment">＋ 发动态</button>
+<a href="/read/daily/" target="_blank" rel="noopener">每日选刊 ↗</a><button data-create="projects">＋ 项目</button><button data-create="friends">＋ 友链</button>
 <a href="/lab/" target="_blank" rel="noopener">灵境 ↗</a><a href="#moderation">留言审核 ↓</a></div>
-<small>灵境按发布月份展示勾选收录的公开创作。友链申请可在留言审核中查看。</small><br>
+<small>文章可分为长文、读书、随笔。动态适合随手记录。每日选刊自动轮选公开文章，也可在文章中指定日期。</small><br>
 <select id="kind-filter" aria-label="按栏目筛选"><option value="">所有栏目</option></select><small id="writing-total"></small><div class="filters"><button data-scope="all" aria-pressed="true">全部</button><button data-scope="draft">草稿</button><button data-scope="live">已发布</button></div>
 <div class="batch-bar" id="post-batch" hidden>
 <label class="batch-check"><input type="checkbox" id="post-select-all">全选当前</label>
@@ -82,10 +82,10 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 </div>
 <ul id="manuscripts"></ul></div>
 <section id="workspace" hidden>
-<div class="studio-top"><button class="subtle" id="back">← 文章列表</button><small id="state"></small></div>
-<label>发布到 <select id="channel"><option value="article">文章</option><option value="chatter">杂谈</option><option value="moment">说说</option><option value="daily">每日选刊</option><option value="projects">项目</option><option value="friends">友链</option></select></label>
+<div class="studio-top"><button class="subtle" id="back">← 创作列表</button><small id="state"></small></div>
+<label>发布到 <select id="channel"><option value="article">文章</option><option value="moment">动态</option><option value="daily" hidden>往期选刊</option><option value="projects">项目</option><option value="friends">友链</option></select></label>
 <label id="lab-field"><input id="in-lab" type="checkbox" checked>收录到灵境</label>
-<label id="issue-field" hidden>选刊日期 <input type="date" id="issue"></label>
+<label id="issue-field" hidden>推荐到每日选刊（选填） <input type="date" id="issue"></label>
 <input id="external-link" type="url" aria-label="站点网址" placeholder="完整网址 https://…" hidden>
 <input id="headline" autocomplete="off" aria-label="文章标题" maxlength="120" placeholder="写下标题">
 <div class="meta-row"><select id="genre" aria-label="分类"><option value="essay">长文</option><option value="book">读书</option><option value="life">随笔</option></select>
@@ -396,4 +396,4 @@ document.querySelector('#logout').onclick=()=>{
   for(const id of ['inbox','people','posts'])byId(id).replaceChildren();
   note.textContent='已退出。';
 };
-</script><script src="/static/desk.js?v=explore1"></script></html>`;
+</script><script src="/static/desk.js?v=writing1"></script></html>`;

@@ -27,20 +27,32 @@ const desk=(()=>{
     $('compose').hidden=false;feedback('');
   }
   const channel=$('channel'),issue=$('issue'),link=$('external-link'),filter=$('kind-filter');
+  const kindOf=p=>p.kind==='chatter'?'moment':p.kind||'article';
   const channels=Object.fromEntries([...channel.options].map(o=>[o.value,o.text]));
   for(const option of channel.options)filter.append(option.cloneNode(true));
   function fields(){
     const external=['projects','friends'].includes(channel.value);
-    $('lab-field').hidden=external;link.hidden=!external;$('issue-field').hidden=channel.value!=='daily';
+    const moment=channel.value==='moment';
+    $('lab-field').hidden=external;link.hidden=!external;
+    $('issue-field').hidden=!['daily','article'].includes(channel.value);
+    category.hidden=channel.value!=='article';
+    summary.hidden=moment&&!summary.value;
+    const prompts={
+      essay:'从想讨论的问题开始，用小标题组织长文…',
+      book:'写下书名、摘录和你对这段文字的理解…',
+      life:'记下一件事、一个场景，或一段随想…'
+    };
+    $('cover-pick').hidden=moment&&!cover;
+    $('publish').textContent=current.published?'发布更新':moment?'发布动态':'公开发布';
     if(channel.value==='daily'&&!issue.value)issue.value=new Date(Date.now()+28800000).toISOString().slice(0,10);
     title.placeholder=channel.value==='moment'?'标题（留空取正文开头）':external?'网站或项目名称':'写下标题';
-    body.placeholder=external?'简介（选填）':'从这里开始写作… 支持 Markdown 和粘贴图片。';
+    body.placeholder=moment?'写下此刻的想法，也可以插入图片…':external?'简介（选填）':prompts[category.value]||'从这里开始写作…';
   }
-  channel.onchange=()=>{fields();change()};
+  category.onchange=channel.onchange=()=>{fields();change()};
   $('in-lab').onchange=link.oninput=issue.oninput=change;
   filter.onchange=()=>{selectedPosts.clear();renderList()};
-  for(const button of document.querySelectorAll('[data-create]'))button.onclick=()=>{edit({kind:button.dataset.create});title.focus()};
-  const matches=p=>(!filter.value||(p.kind||'article')===filter.value)&&(scope==='all'||(scope==='live'?p.published:!p.published||p.modified));
+  for(const button of document.querySelectorAll('[data-create]'))button.onclick=()=>{edit({kind:button.dataset.create});(channel.value==='moment'?body:title).focus()};
+  const matches=p=>(!filter.value||kindOf(p)===filter.value)&&(scope==='all'||(scope==='live'?p.published:!p.published||p.modified));
   const label=p=>p.published?(p.modified?'已发布 · 有修改稿':'已发布'):'草稿';
   function syncPostBatch(visible){
     const bar=$('post-batch');if(!bar)return;
@@ -54,10 +66,11 @@ const desk=(()=>{
     $('post-batch-delete').disabled=!selectedPosts.size;
   }
   function renderList(){
+    filter.querySelector('[value="daily"]').hidden=!items.some(p=>p.kind==='daily');
     const ul=$('manuscripts');ul.replaceChildren();
     const visible=items.filter(matches);
     for(const p of visible){
-      const row=el('li',''),open=el('button',channels[p.kind||'article']+' · '+(p.title||'未命名草稿'));
+      const row=el('li',''),open=el('button',(p.kind==='article'||!p.kind?({essay:'长文',life:'随笔',book:'读书'}[p.category]||'文章'):channels[kindOf(p)])+' · '+(p.title||'未命名草稿'));
       const pick=el('input','');pick.type='checkbox';pick.className='row-pick';pick.checked=selectedPosts.has(p.id);
       pick.setAttribute('aria-label','选择 '+(p.title||'未命名草稿'));
       pick.onchange=()=>{if(pick.checked)selectedPosts.add(p.id);else selectedPosts.delete(p.id);syncPostBatch(visible)};
@@ -136,11 +149,11 @@ const desk=(()=>{
     $('preview-toggle').textContent=on?'返回编辑':'预览';
   }
   function update(p){
-    if(p.kind==='moment'&&!title.value&&p.title)title.value=p.title;
+    if(p.autoTitle)title.value='';
     current=p;dirty=false;count();
     $('state').textContent=p.id?label(p)+' · '+new Date(p.updated).toLocaleString('zh-CN'):'新文章';
     $('remove').hidden=!p.id;$('withdraw').hidden=$('visit').hidden=!p.published;
-    $('publish').textContent=p.published?'发布更新':'公开发布';
+    $('publish').textContent=p.published?'发布更新':channel.value==='moment'?'发布动态':'公开发布';
     if(p.published)$('visit').href=p.link?'/explore/'+p.kind+'/':'/article/'+p.id+'/';
     else $('visit').removeAttribute('href');
   }
@@ -148,10 +161,10 @@ const desk=(()=>{
     release();feedback('');preview(false);$('desk-list').hidden=true;
     work.hidden=false;$('compose').hidden=true;
     $('in-lab').checked=p.inLab!==false;
-    channel.value=p.kind||'article';issue.value=p.issue||'';link.value=p.link||'';fields();
-    title.value=p.title||'';body.value=p.body||'';summary.value=p.summary||'';
+    channel.value=kindOf(p);issue.value=p.issue||'';link.value=p.link||'';
+    title.value=p.autoTitle?'':p.title||'';body.value=p.body||'';summary.value=p.summary||'';
     tags.value=p.tags||'';category.value=p.category||'essay';cover=p.cover||'';
-    drawCover();update(p);$('studio').scrollIntoView({block:'start'});
+    fields();drawCover();update(p);$('studio').scrollIntoView({block:'start'});
   }
   $('compose').onclick=()=>{edit();title.focus()};
   $('back').onclick=()=>{if(leave()){reset();load()}};
