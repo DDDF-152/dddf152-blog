@@ -1,4 +1,4 @@
-import {photos,livePosts,onlineId} from './writer.mjs';
+import {editionChoice,photos,livePosts,onlineId} from './writer.mjs';
 import shell,{archiveShell} from './shell.mjs';
 
 const kinds={article:'文章',chatter:'动态',moment:'动态',daily:'每日选刊',projects:'项目',friends:'友链'};
@@ -32,14 +32,12 @@ function photoSummary(html,latest){
     .replace(/(<a href="\/explore\/photowall\/">照片 )(\d+)/,(_,prefix,n)=>prefix+(Number(n)+latest.total))
     .replace(/<a class="sheet sample-wall"[^>]*>.*?<\/a>/,()=>'<a class="sheet" href="/explore/photowall/"><img src="'+esc(latest.url)+'" alt=""><div class="sheet-copy"><div class="sheet-info">02 // 照片墙</div><h2>'+esc(latest.title)+'</h2></div></a>');
 }
-function edition(html,posts,url){
+async function edition(html,posts,url,db){
   const today=new Date(Date.now()+28800000).toISOString().slice(0,10);
   const q=url.searchParams.get('date')||today;
   const day=/^\d{4}-\d{2}-\d{2}$/.test(q)&&Number.isFinite(Date.parse(q))&&new Date(q).toISOString().startsWith(q)&&q<=today?q:today;
   const original=p=>date(p).replaceAll('.','-');
-  const chosen=posts.find(p=>p.issue===day||p.kind==='daily'&&!p.issue&&original(p)===day);
-  const eligible=posts.filter(p=>p.kind==='article'&&original(p)<=day).reverse();
-  const pick=chosen||(eligible.length?eligible[Math.floor(Date.parse(day)/86400000)%eligible.length]:null);
+  const {pick,manual:chosen}=await editionChoice(db,posts,day);
   const link=pick?'/article/'+pick.id+'/':'';
   const card=pick?'<section class="tile">'+cover(pick,'')+'<time>'+ (chosen?'作者选荐':'每日重读')+'　/　'+(pick.kind==='daily'?'往期选刊':names[pick.category])+'</time>'+
     '<h2><a href="'+link+'">'+esc(pick.title)+'</a></h2><p>'+esc(pick.summary)+'</p>'+
@@ -186,7 +184,7 @@ export async function onlinePage(request,env,url){
     if((!memory&&!daily&&!isAbout&&!posts.length&&!pictures.length)||!file.ok||request.method==='HEAD')return file;
     const html=await file.text();
     if(wall)return response(photoWall(html,pictures));
-    if(daily)return response(edition(html,posts,url));
+    if(daily)return response(await edition(html,posts,url,env.DB));
     if(moment)return response(posts.length?stream(html,posts,'moment'):html);
     if(section){
       const items=posts.filter(p=>p.kind===(section[1]||section[2]));

@@ -66,6 +66,40 @@ export async function labMonth(db,topic){
   const rows=await readPublished(db,"SELECT 1 FROM online_posts WHERE live IS NOT NULL AND COALESCE(json_extract(live,'$.inLab'),1)=1 AND strftime('%Y-%m',published,'+8 hours')=? LIMIT 1",month);
   return rows.length>0;
 }
+const editionTable='CREATE TABLE IF NOT EXISTS edition_picks (day TEXT PRIMARY KEY,post_id INTEGER)';
+const publishedDay=p=>new Date(Date.parse(p.published)+28800000).toISOString().slice(0,10);
+export async function editionChoice(db,posts,day){
+  let entry;
+  try{entry=await db.prepare('SELECT post_id FROM edition_picks WHERE day=?').bind(day).first()}
+  catch(e){if(!/no such table: (?:main\.)?edition_picks/i.test(e.message))throw e}
+  // A null override explicitly cancels any old date embedded in the article.
+  const chosen=entry?posts.find(p=>p.kind==='article'&&p.id===entry.post_id):
+    posts.find(p=>p.issue===day||p.kind==='daily'&&!p.issue&&publishedDay(p)===day);
+  const eligible=posts.filter(p=>p.kind==='article'&&publishedDay(p)<=day).reverse();
+  const pick=chosen||(eligible.length?eligible[Math.floor(Date.parse(day)/86400000)%eligible.length]:null);
+  return {pick,manual:!!chosen};
+}
+export async function editionStudio(env,url,post,data){
+  const db=env.DB,day=post?data.day:url.searchParams.get('date');
+  if(typeof day!=='string'||!/^\d{4}-\d\d-\d\d$/.test(day)||!Number.isFinite(Date.parse(day))||
+    !new Date(day).toISOString().startsWith(day))return error('请填写有效的选刊日期。');
+  if(post){
+    const {id,action}=data;
+    if(action!=='auto'&&(action!=='pick'||!Number.isSafeInteger(id)||!onlineId(id)))return error('请选择已发布的文章。');
+    await db.prepare(editionTable).run();
+    if(action==='auto'){
+      await db.prepare('INSERT INTO edition_picks(day,post_id) VALUES(?,NULL) ON CONFLICT(day) DO UPDATE SET post_id=NULL').bind(day).run();
+    }else{
+      const result=await db.prepare("INSERT INTO edition_picks(day,post_id) SELECT ?,? FROM online_posts WHERE id=? AND live IS NOT NULL AND COALESCE(json_extract(live,'$.kind'),'article')='article' ON CONFLICT(day) DO UPDATE SET post_id=excluded.post_id")
+        .bind(day,id,id-OFFSET).run();
+      if(!result.meta.changes)return error('文章已撤回或不可用，请刷新列表。',409);
+    }
+  }
+  const posts=await livePosts(db,null,false,['article','daily']);
+  const {pick,manual}=await editionChoice(db,posts,day);
+  const compact=p=>({id:p.id,title:p.title,category:p.category,day:publishedDay(p)});
+  return json({day,manual,pick:pick?compact(pick):null,items:posts.filter(p=>p.kind==='article').map(compact)});
+}
 export async function hasLive(db,id){
   return onlineId(id) && (await readPublished(db,'SELECT id FROM online_posts WHERE id=? AND live IS NOT NULL',id-OFFSET)).length===1;
 }

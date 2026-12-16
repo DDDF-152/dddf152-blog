@@ -34,7 +34,7 @@ const desk=(()=>{
     const external=['projects','friends'].includes(channel.value);
     const moment=channel.value==='moment';
     $('lab-field').hidden=external;link.hidden=!external;
-    $('issue-field').hidden=!['daily','article'].includes(channel.value);
+    $('issue-field').hidden=channel.value!=='daily';
     category.hidden=channel.value!=='article';
     summary.hidden=moment&&!summary.value;
     const prompts={

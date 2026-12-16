@@ -41,6 +41,13 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 #photo-queue input{flex:1;min-width:110px;width:130px}
 #photo-queue img{width:54px;height:54px;object-fit:cover}
 #photo-queue small{width:100%}
+#edition{margin:16px 0;background:white;border-top:3px solid #1452cc;padding:4px 18px}
+#edition summary{color:#1452cc}
+#edition form{padding-bottom:12px}
+#edition select{display:block;width:100%;margin:6px 0 12px;color:#102344;background:white}
+#edition-current{padding:10px 14px;border-left:3px solid #1452cc;background:#eef5ff;overflow-wrap:anywhere}
+#edition a{color:#1452cc}#edition-view{display:inline-block;margin-block:6px;white-space:nowrap}#edition-view[hidden]{display:none}
+#edition-status{display:block;overflow-wrap:anywhere}
 </style><link rel="stylesheet" href="/static/desk.css">
 <div class="label">DDDF152　 /　 JOURNAL</div>
 <h1>写作与站点管理</h1>
@@ -63,6 +70,20 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <p id="photo-status" role="status"></p>
 <small>重复上传同一张照片会更新其信息。撤下只移除照片墙展示，保留存储文件和文章引用。</small>
 <ul id="photo-list"></ul></details>
+<details id="edition">
+<summary>每日选刊　/　选择推荐文章</summary>
+<form id="edition-form">
+<label>选刊日期（北京时间） <input type="date" required id="edition-day"></label>
+<button type="button" id="edition-today" class="secondary">今天</button>
+<button type="button" id="edition-refresh" class="secondary">刷新</button>
+<p id="edition-current"></p>
+<label>已发布文章<select id="edition-post" required disabled></select></label>
+<button id="edition-save" disabled>保存选刊</button>
+<button type="button" id="edition-auto" class="secondary" disabled>恢复自动轮选</button>
+<a id="edition-view" target="_blank" rel="noopener" hidden>查看当期 ↗</a>
+<p id="edition-status" role="status"></p>
+<small>每天可指定一篇文章，重新选择会替换当天的推荐。未来日期会在当天生效。未指定或原文撤回时，系统自动轮选。</small>
+</form></details>
 <section id="studio">
 <div class="studio-top"><div><div class="label">01 / WRITING</div><h2>我的创作</h2></div>
 <button id="compose">＋ 写文章</button></div>
@@ -70,9 +91,9 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <div class="label">EXPLORE　/　探索管理</div>
 <div id="channels">
 <button data-create="moment">＋ 发动态</button>
-<a href="/read/daily/" target="_blank" rel="noopener">每日选刊 ↗</a><button data-create="projects">＋ 项目</button><button data-create="friends">＋ 友链</button>
+<button data-create="projects">＋ 项目</button><button data-create="friends">＋ 友链</button>
 <a href="/lab/" target="_blank" rel="noopener">灵境 ↗</a><a href="#moderation">留言审核 ↓</a></div>
-<small>文章可分为长文、读书、随笔。动态适合随手记录。每日选刊自动轮选公开文章，也可在文章中指定日期。</small><br>
+<small>文章可分为长文、读书、随笔。动态适合随手记录。每日选刊自动轮选公开文章，可在上方「每日选刊」中指定文章。</small><br>
 <select id="kind-filter" aria-label="按栏目筛选"><option value="">所有栏目</option></select><small id="writing-total"></small><div class="filters"><button data-scope="all" aria-pressed="true">全部</button><button data-scope="draft">草稿</button><button data-scope="live">已发布</button></div>
 <div class="batch-bar" id="post-batch" hidden>
 <label class="batch-check"><input type="checkbox" id="post-select-all">全选当前</label>
@@ -85,7 +106,7 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <div class="studio-top"><button class="subtle" id="back">← 创作列表</button><small id="state"></small></div>
 <label>发布到 <select id="channel"><option value="article">文章</option><option value="moment">动态</option><option value="daily" hidden>往期选刊</option><option value="projects">项目</option><option value="friends">友链</option></select></label>
 <label id="lab-field"><input id="in-lab" type="checkbox" checked>收录到灵境</label>
-<label id="issue-field" hidden>推荐到每日选刊（选填） <input type="date" id="issue"></label>
+<label id="issue-field" hidden>往期选刊日期 <input type="date" id="issue"></label>
 <input id="external-link" type="url" aria-label="站点网址" placeholder="完整网址 https://…" hidden>
 <input id="headline" autocomplete="off" aria-label="文章标题" maxlength="120" placeholder="写下标题">
 <div class="meta-row"><select id="genre" aria-label="分类"><option value="essay">长文</option><option value="book">读书</option><option value="life">随笔</option></select>
@@ -384,16 +405,65 @@ const photoDesk=(()=>{
   };
   return {reset};
 })();
+const editionDesk=(()=>{
+  const box=byId('edition'),form=byId('edition-form'),day=byId('edition-day');
+  const select=byId('edition-post'),save=byId('edition-save'),auto=byId('edition-auto');
+  const current=byId('edition-current'),status=byId('edition-status'),view=byId('edition-view');
+  const today=()=>new Date(Date.now()+28800000).toISOString().slice(0,10);
+  const types={essay:'长文',life:'随笔',book:'读书'};
+  let sequence=0;
+  function lock(busy){
+    day.disabled=byId('edition-today').disabled=byId('edition-refresh').disabled=busy;
+  }
+  function reset(){
+    sequence++;box.open=false;day.value=today();lock(false);
+    select.replaceChildren();select.disabled=save.disabled=auto.disabled=view.hidden=true;
+    current.replaceChildren();status.textContent='';
+  }
+  async function refresh(action){
+    const date=day.value,request=++sequence;
+    const body=action?{action,day:date,id:Number(select.value)}:undefined;
+    select.disabled=save.disabled=auto.disabled=view.hidden=true;
+    current.replaceChildren();select.replaceChildren();
+    if(!date){status.textContent='请选择日期。';return}
+    lock(!!action);status.textContent=action?'正在保存…':'正在读取选刊…';
+    try{
+      const result=await call('?date='+encodeURIComponent(date),body,'/api/studio/edition');
+      if(sequence!==request)return;
+      const {manual,pick,items}=result;
+      current.append(el('strong',manual?'作者选荐　':'自动轮选　'));
+      if(pick){
+        const link=el('a',pick.title);link.href='/article/'+pick.id+'/';link.target='_blank';link.rel='noopener';
+        current.append(link);
+      }else current.append('这一天暂无可推荐的文章。');
+      select.add(new Option(items.length?'选择一篇文章':'暂无已发布文章',''));
+      for(const item of items)select.add(new Option(item.day+' · '+types[item.category]+' · '+item.title,String(item.id)));
+      if(manual&&pick)select.value=String(pick.id);
+      select.disabled=!items.length;save.disabled=!select.value;auto.disabled=!manual;
+      view.href='/read/daily/?date='+date;view.hidden=date>today();
+      status.textContent=action==='pick'?'已保存 '+date+' 的推荐。':action==='auto'?'已恢复自动轮选。':'';
+    }catch(err){if(sequence===request)status.textContent=err.message+' 请点击刷新。'}
+    finally{if(sequence===request)lock(false)}
+  }
+  select.onchange=()=>{save.disabled=!select.value;status.textContent=''};
+  day.onchange=()=>refresh();
+  byId('edition-today').onclick=()=>{day.value=today();refresh()};
+  byId('edition-refresh').onclick=()=>refresh();
+  box.ontoggle=()=>{if(box.open&&!panel.hidden&&!day.disabled)refresh()};
+  form.onsubmit=e=>{e.preventDefault();if(!save.disabled)refresh('pick')};
+  auto.onclick=()=>refresh('auto');
+  return {reset};
+})();
 auth.onsubmit=async e=>{
-  e.preventDefault();if(!desk.leave())return;session++;photoDesk.reset();desk.reset();panel.hidden=true;list.replaceChildren();op.textContent='';
+  e.preventDefault();if(!desk.leave())return;session++;editionDesk.reset();photoDesk.reset();desk.reset();panel.hidden=true;list.replaceChildren();op.textContent='';
   try{await overview();await Promise.all([desk.load(),show()])}catch(error){note.textContent=error.message}
 };
 state.onchange=()=>{if(key.value)show()};
 document.querySelector('#logout').onclick=()=>{
   if(!desk.leave())return;
   desk.reset();
-  photoDesk.reset();session++;key.value='';panel.hidden=true;list.replaceChildren();next.hidden=true;
+  editionDesk.reset();photoDesk.reset();session++;key.value='';panel.hidden=true;list.replaceChildren();next.hidden=true;
   for(const id of ['inbox','people','posts'])byId(id).replaceChildren();
   note.textContent='已退出。';
 };
-</script><script src="/static/desk.js?v=writing1"></script></html>`;
+</script><script src="/static/desk.js?v=edition1"></script></html>`;
