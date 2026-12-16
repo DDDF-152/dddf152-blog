@@ -85,8 +85,8 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <strong id="sample-title"></strong><small>152 HZ</small><p id="sample-intro"></p>
 <div><img id="sample-avatar" hidden alt=""><span id="default-avatar">◎ </span>DDDF152</div>
 <p id="sample-signature"></p></div></div>
-<small>每张图片限 5 MB，支持 PNG、JPG、WebP、GIF。网页图标建议使用 512 × 512 的透明 PNG。</small>
-<div class="site-files"><div><label>网页图标<input id="site-icon" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button type="button" class="secondary" id="clear-icon">恢复默认</button></div><div><label>左上角 Logo<input id="site-logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button type="button" class="secondary" id="clear-logo">恢复默认</button></div><div><label>个人头像<input id="site-avatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button type="button" class="secondary" id="clear-avatar">恢复默认</button></div></div>
+<small>支持 PNG、JPG、WebP、GIF、ICO 和 AVIF，每张最多 20 MB。大图会自动缩小，网页图标转为 PNG，缩小或转换格式时仅保留静态画面。</small>
+<div class="site-files"><div><label>网页图标<input id="site-icon" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.ico,.avif"></label><button type="button" class="secondary" id="clear-icon">恢复默认</button></div><div><label>左上角 Logo<input id="site-logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.ico,.avif"></label><button type="button" class="secondary" id="clear-logo">恢复默认</button></div><div><label>个人头像<input id="site-avatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.ico,.avif"></label><button type="button" class="secondary" id="clear-avatar">恢复默认</button></div></div>
 <button>保存站点设置</button><button type="button" class="secondary" id="site-reset">撤销修改</button>
 </fieldset></form>
 <p role="status" id="site-status"></p><button type="button" id="site-retry" hidden>重新加载</button>
@@ -447,11 +447,43 @@ const siteDesk=(()=>{
   const names=['title','intro','signature'],slots=['icon','logo','avatar'];
   const input=k=>byId('site-'+k),sample=k=>byId('sample-'+k);
   let saved=null,pending={},busy=false;
+  const labels={icon:'网页图标',logo:'左上角 Logo',avatar:'个人头像'};
+  const notes={};
+  const defaultIcons=Array.from(document.querySelectorAll('link[rel=icon]'),el=>el.cloneNode());
+  function updateIcon(path){
+    document.querySelectorAll('link[rel=icon]').forEach(el=>el.remove());
+    if(!path){document.head.append(...defaultIcons.map(el=>el.cloneNode()));return}
+    const link=document.createElement('link');link.rel='icon';link.href=path;document.head.append(link);
+  }
+  async function prepare(k,item){
+    const img=new Image();
+    img.src=item.src;
+    try{await img.decode()}catch{throw Error(labels[k]+'无法读取，请换一张 PNG 或 JPG 图片。')}
+    const max=k==='icon'?512:k==='logo'?640:1024;
+    const w=img.naturalWidth,h=img.naturalHeight;
+    if(k!=='icon'&&Math.max(w,h)<=max&&item.file.size<=5242880&&
+       ['image/png','image/jpeg','image/webp','image/gif'].includes(item.file.type)){
+      const b=new Uint8Array(await item.file.slice(0,12).arrayBuffer());
+      const format=b[0]===137?'image/png':b[0]===255?'image/jpeg':b[0]===71?'image/gif':b[0]===82?'image/webp':'';
+      if(format===item.file.type)return item.file;
+    }
+    const ratio=Math.min(1,max/Math.max(w,h)),canvas=document.createElement('canvas');
+    const width=Math.max(1,Math.round(w*ratio)),height=Math.max(1,Math.round(h*ratio));
+    canvas.width=k==='icon'?Math.max(width,height):width;
+    canvas.height=k==='icon'?canvas.width:height;
+    const ctx=canvas.getContext('2d');
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(img,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,k==='icon'?'image/png':'image/webp',0.9));
+    if(!blob||blob.size>5242880)throw Error(labels[k]+'转换失败，请换一张较小的图片。');
+    return blob;
+  }
   function preview(){
     for(const k of names)sample(k).textContent=input(k).value;
     sample('tab').textContent=input('title').value+' · DDDF152';
     for(const k of slots){
       const src=pending[k]?.src??saved?.[k];
+      notes[k].textContent=pending[k]?.error||(pending[k]?(src?'待保存 · '+pending[k].file.name:'待恢复默认'):(src?'已保存 · 自定义图片':'当前使用默认图案'));
       const img=sample(k);
       img.hidden=!src;
       if(src)img.src=src;else img.removeAttribute('src');
@@ -470,13 +502,17 @@ const siteDesk=(()=>{
   }
   for(const k of names)input(k).oninput=preview;
   for(const k of slots){
+    const note=notes[k]=el('div','');
+    note.style.cssText='overflow-wrap:anywhere;font-size:14px;color:#1749aa';
+    byId('clear-'+k).before(note);
     byId('clear-'+k).onclick=()=>{clear(k);input(k).value='';pending[k]={src:''};preview()};
     input(k).onchange=()=>{
       const file=input(k).files[0];
       if(!file)return;
       clear(k);
-      if(file.size>5242880||!['image/jpeg','image/png','image/gif','image/webp'].includes(file.type)){
-        input(k).value='';status.textContent='请使用 5 MB 以内的 PNG、JPG、GIF 或 WebP 图片。';
+      if(file.size>20971520||!file.size){
+        input(k).value='';pending[k]={error:labels[k]+'文件为空或超过 20 MB，请重新选择。'};
+        status.textContent=pending[k].error;
       }else{pending[k]={file,src:URL.createObjectURL(file)};status.textContent=''}
       preview();
     };
@@ -489,15 +525,19 @@ const siteDesk=(()=>{
     try{
       let body;
       if(save){
+        for(const k of slots)if(pending[k]?.error)throw Error(pending[k].error);
         body={version:saved.version};
         for(const k of names)body[k]=input(k).value;
         for(const k of slots){
           const item=pending[k];
           if(item?.file&&!item.url){
-            const res=await fetch('/api/studio/image',{method:'POST',headers:{Authorization:'Bearer '+key.value.trim(),'Content-Type':item.file.type},body:item.file});
-            const result=await res.json();
+            status.textContent='正在处理'+labels[k]+'…';
+            const file=await prepare(k,item);
             if(started!==session)return;
-            if(!res.ok)throw Error(result.error);
+            const res=await fetch('/api/studio/image',{method:'POST',headers:{Authorization:'Bearer '+key.value.trim(),'Content-Type':file.type},body:file});
+            const result=await res.json().catch(()=>null);
+            if(started!==session)return;
+            if(!res.ok||!result?.url)throw Error(labels[k]+'上传失败，'+(result?.error||'请重试（HTTP '+res.status+'）。'));
             item.url=result.url;
           }
           body[k]=item?item.url||'':saved[k];
@@ -505,8 +545,12 @@ const siteDesk=(()=>{
       }
       const profile=await call('',body,endpoint);
       if(started!==session)return;
-      saved=profile;restore();
-      if(save)status.textContent='已保存。刷新博客即可查看。';
+      if(save&&slots.some(k=>body[k]!==profile[k]))throw Error('图片设置与提交内容不一致，请重新加载核对。');
+      saved=profile;restore();updateIcon(saved.icon);
+      if(save){
+        try{localStorage.setItem('blog.site.version',String(saved.version))}catch{}
+        status.textContent='已保存。当前图片见上方预览，文件选择框已清空，可继续更换。';
+      }
     }catch(e){
       if(started===session){status.textContent=e.message;retry.hidden=false}
     }finally{if(started===session){busy=false;lock.disabled=!saved}}

@@ -282,47 +282,71 @@ window.blogPage(()=>{
 
 // Share a single settings request across client-side navigations.
 if(document.querySelector('script[data-online]')){
+
   let settings;
-  window.blogPage(async signal=>{
-    let site;
-    try{
-      settings??=fetch('/api/site').then(r=>r.ok?r.json():null);
-      site=await settings;
-    }catch{settings=null;return}
-    if(signal.aborted||!site?.version)return;
-    const find=selector=>document.querySelector(selector);
-    function picture(src,cls){
-      const img=new Image();
-      img.alt='';img.src=src;img.className=cls;
-      return img;
+  const icons='link[rel="icon"],link[rel="apple-touch-icon"]';
+  const defaults=Array.from(document.head.querySelectorAll(icons),el=>el.cloneNode());
+  let iconPath='';
+  function updateIcons(path){
+    if(path===iconPath)return;
+    iconPath=path;
+    document.head.querySelectorAll(icons).forEach(el=>el.remove());
+    if(!path){document.head.append(...defaults.map(el=>el.cloneNode()));return}
+    for(const rel of ['icon','apple-touch-icon']){
+      const el=document.createElement('link');
+      el.rel=rel;el.href=path;document.head.append(el);
     }
+  }
+  function picture(src,cls){
+    const img=new Image();
+    img.alt='';img.src=src;img.className=cls;
+    return img;
+  }
+  window.blogPage(signal=>{
+    const find=selector=>document.querySelector(selector);
+    const brand=find('header .brand');
+    const mark=brand?.querySelector('svg');
+    const portrait=find('.portrait');
+    const original=portrait?.firstElementChild;
+    const profile=find('.profile');
+    const heading=find('.archive-heading .archive-title');
     function after(node,text,cls){
-      if(!node||!text)return;
+      if(!node)return;
+      if(node.nextElementSibling?.classList.contains(cls))node.nextElementSibling.remove();
+      if(!text)return;
       const p=document.createElement('p');
       p.textContent=text;p.className=cls;node.after(p);
     }
-    if(site.icon){
-      const icon=find('link[rel="icon"]')||document.createElement('link');
-      icon.rel='icon';icon.href=site.icon;
-      if(!icon.isConnected)document.head.append(icon);
-    }
-    if(site.logo)find('header .brand svg')?.replaceWith(picture(site.logo,'site-logo'));
-    const heading=find('.archive-heading .archive-title');
-    if(heading){
-      heading.textContent=site.title;
-      document.title=site.title+' · DDDF152';
-      if(site.title!=='DF_ARCHIVE')heading.classList.add('custom-title');
-      after(heading.parentElement,site.intro,'site-intro');
-    }
-    if(site.avatar){
-      find('.portrait')?.replaceChildren(picture(site.avatar,'site-avatar'));
-      const profile=find('.profile');
-      if(profile){
-        profile.querySelector(':scope > img')?.remove();
-        profile.prepend(picture(site.avatar,'site-avatar'));
+    async function refresh(){
+      const request=settings??=fetch('/api/site',{cache:'no-store'}).then(r=>{
+        if(!r.ok)throw Error();return r.json();
+      });
+      let site;
+      try{site=await request}catch{if(settings===request)settings=null;return}
+      if(signal.aborted||settings!==request||!site.version)return;
+      updateIcons(site.icon);
+      if(mark){
+        mark.style.display=site.logo?'none':'';
+        brand.querySelector('.site-logo')?.remove();
+        if(site.logo)mark.after(picture(site.logo,'site-logo'));
       }
+      if(heading){
+        heading.textContent=site.title;
+        document.title=site.title+' · DDDF152';
+        heading.classList.toggle('custom-title',site.title!=='DF_ARCHIVE');
+        after(heading.parentElement,site.intro,'site-intro');
+      }
+      if(portrait&&original)portrait.replaceChildren(site.avatar?picture(site.avatar,'site-avatar'):original);
+      if(profile){
+        profile.querySelector(':scope > .site-avatar')?.remove();
+        if(site.avatar)profile.prepend(picture(site.avatar,'site-avatar'));
+      }
+      after(find('.id-name'),site.signature,'site-signature');
+      after(find('.profile > div > a[href="/about/"]'),site.signature,'site-signature');
     }
-    after(find('.id-name'),site.signature,'site-signature');
-    after(find('.profile > div > a[href="/about/"]'),site.signature,'site-signature');
+    function reload(){settings=null;refresh()}
+    window.addEventListener('storage',e=>{if(e.key==='blog.site.version')reload()},{signal});
+    window.addEventListener('pageshow',e=>{if(e.persisted)reload()},{signal});
+    refresh();
   });
 }
