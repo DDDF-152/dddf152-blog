@@ -295,3 +295,11 @@ header .navgrid [href="/messages/"]{--icon:url("data:image/svg+xml,%3Csvg xmlns=
 .ch-photowall .tiles>.collection-empty{border-block:1px dashed var(--line);padding-inline:18px}
 .ch-projects .collection-empty{padding-left:18px;border-left:3px solid var(--blue)}
 .ch-chatter .collection-empty{border-block:1px solid var(--line)}
+
+/* Keep focus legible on both illustrated menu links. */
+header #explore .navgrid a:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+header #explore .navgrid a:is([href="/lab/"],[href="/explore/photowall/"]):focus-visible{outline:2px solid var(--lime);outline-offset:-4px;color:var(--lime)}
+@media(prefers-reduced-motion:reduce){
+  header #explore .navgrid{animation:none}
+  header #explore .navgrid a{transition:none}
+}
