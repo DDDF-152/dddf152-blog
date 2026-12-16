@@ -1,7 +1,7 @@
 import {musicStudio,musicUpload} from './music.mjs';
 import topics from './topics.mjs';
 import {adminPage} from './moderate.mjs';
-import {editionStudio,labMonth,photoStudio,studio,uploadImage,uploadedImage,combinedArticles,hasLive} from './writer.mjs';
+import {siteSettings,editionStudio,labMonth,photoStudio,studio,uploadImage,uploadedImage,combinedArticles,hasLive} from './writer.mjs';
 import {onlinePage} from './pages.mjs';
 import {sync,articles,serveImage,flush,deliver,dashboard,userStatement} from './platform.mjs';
 import {allowWorkerRequest,setManualTrip,reconcileR2,isManualTripped} from './quota.mjs';
@@ -46,6 +46,7 @@ async function handle(request,env){
     if(path==='/'||path==='/about/'||/^\/(read|lab|explore)\//.test(path)||path==='/archive/'||path.startsWith('/article/'))return onlinePage(request,env,url);
     return serveImage(request,env);
   }
+  if(path==='/api/site'&&request.method==='GET')return siteSettings(env,false);
   if(path.startsWith('/api/images/')&&['GET','HEAD'].includes(request.method))
     return uploadedImage(request,env,path);
   const articleRoute=/^\/api\/articles(?:\/(\d+))?$/.exec(path);
@@ -55,7 +56,7 @@ async function handle(request,env){
       'Content-Security-Policy':"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
   if(!db||!env.ADMIN_KEY||env.ADMIN_KEY.length<32)return fail('互动服务尚未配置。',503);
-  if(!['/api/community','/api/moderate','/api/ops','/api/studio/edition','/api/studio/photos','/api/studio/music','/api/studio/audio','/api/studio','/api/studio/image'].includes(path))return fail('没有这个接口。',404);
+  if(!['/api/community','/api/moderate','/api/ops','/api/studio/site','/api/studio/edition','/api/studio/photos','/api/studio/music','/api/studio/audio','/api/studio','/api/studio/image'].includes(path))return fail('没有这个接口。',404);
   const ip=request.headers.get('CF-Connecting-IP')||'local';
   const now=Math.floor(Date.now()/1000);
   const post=request.method==='POST';
@@ -90,6 +91,7 @@ async function handle(request,env){
     try{data=JSON.parse(body+decoder.decode())}catch{return fail('无效内容。')}
     if(!data||typeof data!=='object')return fail('无效内容。');
   }
+  if(path==='/api/studio/site')return siteSettings(env,post,data);
   if(path==='/api/studio/edition')return editionStudio(env,url,post,data);
   if(path==='/api/studio/photos')return photoStudio(env,post,data);
   if(path==='/api/studio/music')return musicStudio(env,post,data);

@@ -469,3 +469,10 @@ html.page-pending::after{
   animation:page-progress .85s linear infinite;
 }
 @keyframes page-progress{to{background-position:-200% 0}}
+
+.brand .site-logo{width:30px;height:30px;object-fit:contain}
+.profile .site-avatar{width:76px;height:76px;object-fit:cover;border-radius:50%}
+.site-signature,.site-intro{overflow-wrap:anywhere;white-space:pre-line;line-height:1.65}
+.profile .site-signature{margin:6px 0;font-size:15px;color:var(--muted)}
+.hero .archive-title.custom-title{white-space:normal;overflow-wrap:anywhere;line-height:1.14}
+.id-row:has(.site-signature)>div,.profile:has(.site-signature)>div{min-width:0}

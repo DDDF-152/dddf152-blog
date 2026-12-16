@@ -48,6 +48,20 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 #edition-current{padding:10px 14px;border-left:3px solid #1452cc;background:#eef5ff;overflow-wrap:anywhere}
 #edition a{color:#1452cc}#edition-view{display:inline-block;margin-block:6px;white-space:nowrap}#edition-view[hidden]{display:none}
 #edition-status{display:block;overflow-wrap:anywhere}
+
+#site-settings summary{color:#1452cc}
+#site-form fieldset{padding:0;margin:0;border:0;min-width:0}
+.site-grid,.site-files{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:12px 0}
+.site-files{grid-template-columns:repeat(3,minmax(0,1fr))}
+#site-form input{display:block;width:100%;margin-right:0}
+#site-form textarea{height:76px;resize:vertical}
+.site-card{background:linear-gradient(140deg,#f3fcff,#d6e7ff);border:1px solid #aec9ed;color:#103992;padding:18px;overflow-wrap:anywhere;font:bold 16px/1.45 monospace}
+.site-card strong{display:block;font-size:28px;margin-top:20px}
+.site-card p{font:15px/1.55 sans-serif;white-space:pre-line;color:#203959}
+.site-tab{background:white;padding:6px;margin:8px 0 14px;font:14px sans-serif}
+.site-card img{vertical-align:middle;object-fit:contain;width:30px;height:30px;margin-right:8px}
+#sample-icon{width:16px;height:16px}#sample-avatar{width:46px;height:46px;object-fit:cover;border-radius:50%}
+@media(max-width:690px){.site-files,.site-grid{grid-template-columns:minmax(0,1fr)}}
 </style><link rel="stylesheet" href="/static/desk.css">
 <div class="label">DDDF152　 /　 JOURNAL</div>
 <h1>写作与站点管理</h1>
@@ -56,6 +70,25 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <button>进入后台</button><button type="button" id="logout" class="secondary">退出</button></form>
 <small>口令只在此页面使用。公开后的回复会随评论一起显示。</small>
 <div id="panel" hidden>
+<details id="site-settings">
+<summary>站点设置　/　图标、头像与个性签名</summary>
+<form id="site-form"><fieldset disabled>
+<div class="site-grid"><div>
+<label>网站名称<input id="site-title" required maxlength="32"></label>
+<label>网站简介<textarea id="site-intro" maxlength="150" placeholder="显示在首页标题下方，最多 150 字"></textarea></label>
+<label>个性签名<textarea id="site-signature" maxlength="80" placeholder="显示在首页和关于页的作者名下，最多 80 字"></textarea></label></div>
+<div class="site-card"><small>实时预览</small>
+<div class="site-tab"><img id="sample-icon" hidden alt=""><span id="sample-tab"></span></div>
+<div><img id="sample-logo" hidden alt=""><span id="default-logo">✧ </span>DDDF152　<small>LOG.07</small></div>
+<strong id="sample-title"></strong><small>152 HZ</small><p id="sample-intro"></p>
+<div><img id="sample-avatar" hidden alt=""><span id="default-avatar">◎ </span>DDDF152</div>
+<p id="sample-signature"></p></div></div>
+<small>每张图片限 5 MB，支持 PNG、JPG、WebP、GIF。网页图标建议使用 512 × 512 的透明 PNG。</small>
+<div class="site-files"><div><label>网页图标<input id="site-icon" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button type="button" class="secondary" id="clear-icon">恢复默认</button></div><div><label>左上角 Logo<input id="site-logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button type="button" class="secondary" id="clear-logo">恢复默认</button></div><div><label>个人头像<input id="site-avatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button type="button" class="secondary" id="clear-avatar">恢复默认</button></div></div>
+<button>保存站点设置</button><button type="button" class="secondary" id="site-reset">撤销修改</button>
+</fieldset></form>
+<p role="status" id="site-status"></p><button type="button" id="site-retry" hidden>重新加载</button>
+</details>
 <details id="photos">
 <summary>＋ 上传照片　/　批量上传与管理</summary>
 <form id="photo-form">
@@ -405,6 +438,83 @@ const photoDesk=(()=>{
   };
   return {reset};
 })();
+
+const siteDesk=(()=>{
+  const box=byId('site-settings'),form=byId('site-form'),lock=form.querySelector('fieldset');
+  const status=byId('site-status'),retry=byId('site-retry'),endpoint='/api/studio/site';
+  const names=['title','intro','signature'],slots=['icon','logo','avatar'];
+  const input=k=>byId('site-'+k),sample=k=>byId('sample-'+k);
+  let saved=null,pending={},busy=false;
+  function preview(){
+    for(const k of names)sample(k).textContent=input(k).value;
+    sample('tab').textContent=input('title').value+' · DDDF152';
+    for(const k of slots){
+      const src=pending[k]?.src??saved?.[k];
+      const img=sample(k);
+      img.hidden=!src;
+      if(src)img.src=src;else img.removeAttribute('src');
+      if(k!=='icon')byId('default-'+k).hidden=!!src;
+    }
+  }
+  function clear(k){
+    if(pending[k]?.src)URL.revokeObjectURL(pending[k].src);
+    delete pending[k];
+  }
+  function restore(){
+    for(const k of slots){clear(k);input(k).value=''}
+    for(const k of names)input(k).value=saved?.[k]||'';
+    status.textContent='';
+    preview();
+  }
+  for(const k of names)input(k).oninput=preview;
+  for(const k of slots){
+    byId('clear-'+k).onclick=()=>{clear(k);input(k).value='';pending[k]={src:''};preview()};
+    input(k).onchange=()=>{
+      const file=input(k).files[0];
+      if(!file)return;
+      clear(k);
+      if(file.size>5242880||!['image/jpeg','image/png','image/gif','image/webp'].includes(file.type)){
+        input(k).value='';status.textContent='请使用 5 MB 以内的 PNG、JPG、GIF 或 WebP 图片。';
+      }else{pending[k]={file,src:URL.createObjectURL(file)};status.textContent=''}
+      preview();
+    };
+  }
+  async function sync(save){
+    if(busy||panel.hidden)return;
+    const started=session;
+    busy=lock.disabled=retry.hidden=true;
+    status.textContent=save?'正在保存…':'正在读取…';
+    try{
+      let body;
+      if(save){
+        body={version:saved.version};
+        for(const k of names)body[k]=input(k).value;
+        for(const k of slots){
+          const item=pending[k];
+          if(item?.file&&!item.url){
+            const res=await fetch('/api/studio/image',{method:'POST',headers:{Authorization:'Bearer '+key.value.trim(),'Content-Type':item.file.type},body:item.file});
+            const result=await res.json();
+            if(started!==session)return;
+            if(!res.ok)throw Error(result.error);
+            item.url=result.url;
+          }
+          body[k]=item?item.url||'':saved[k];
+        }
+      }
+      const profile=await call('',body,endpoint);
+      if(started!==session)return;
+      saved=profile;restore();
+      if(save)status.textContent='已保存。刷新博客即可查看。';
+    }catch(e){
+      if(started===session){status.textContent=e.message;retry.hidden=false}
+    }finally{if(started===session){busy=false;lock.disabled=!saved}}
+  }
+  box.ontoggle=()=>{if(box.open&&!saved)sync(false)};
+  retry.onclick=()=>sync(false);
+  byId('site-reset').onclick=restore;
+  form.onsubmit=e=>{e.preventDefault();if(saved)sync(true)};
+  return {reset(){saved=null;busy=false;box.open=false;lock.disabled=retry.hidden=true;restore()}};
+})();
 const editionDesk=(()=>{
   const box=byId('edition'),form=byId('edition-form'),day=byId('edition-day');
   const select=byId('edition-post'),save=byId('edition-save'),auto=byId('edition-auto');
@@ -455,14 +565,14 @@ const editionDesk=(()=>{
   return {reset};
 })();
 auth.onsubmit=async e=>{
-  e.preventDefault();if(!desk.leave())return;session++;editionDesk.reset();photoDesk.reset();desk.reset();panel.hidden=true;list.replaceChildren();op.textContent='';
+  e.preventDefault();if(!desk.leave())return;session++;siteDesk.reset();editionDesk.reset();photoDesk.reset();desk.reset();panel.hidden=true;list.replaceChildren();op.textContent='';
   try{await overview();await Promise.all([desk.load(),show()])}catch(error){note.textContent=error.message}
 };
 state.onchange=()=>{if(key.value)show()};
 document.querySelector('#logout').onclick=()=>{
   if(!desk.leave())return;
   desk.reset();
-  editionDesk.reset();photoDesk.reset();session++;key.value='';panel.hidden=true;list.replaceChildren();next.hidden=true;
+  siteDesk.reset();editionDesk.reset();photoDesk.reset();session++;key.value='';panel.hidden=true;list.replaceChildren();next.hidden=true;
   for(const id of ['inbox','people','posts'])byId(id).replaceChildren();
   note.textContent='已退出。';
 };

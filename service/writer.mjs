@@ -179,7 +179,7 @@ export async function uploadedImage(request,env,path,admin=false){
   if(!admin){
     const rows=await readPublished(env.DB,`SELECT id FROM online_posts WHERE live IS NOT NULL AND
       (instr(html,?)>0 OR json_extract(live,'$.cover')=?) LIMIT 1`,'src="'+path+'"',path);
-    if(!rows.length&&!(await photos(env.DB,"exists",path)).length)return missing();
+    if(!rows.length&&!(await photos(env.DB,"exists",path)).length&&!(await siteImages(env.DB)).includes(path))return missing();
   }
   // Revalidate publication before letting a browser reuse a content-addressed image.
   const cache=admin?{'Cache-Control':'private, no-store'}:
@@ -301,4 +301,45 @@ export async function studio(env,url,post,data){
   }
   const row=await stmt.first();
   return row?json(unpack(row)):conflict();
+}
+
+const slots=['icon','logo','avatar'];
+async function readSite(db){
+  let row;
+  try{row=await db.prepare('SELECT version,config FROM site_profile WHERE id=1').first()}
+  catch(e){if(!/no such table: (?:main\.)?site_profile/i.test(e.message))throw e}
+  return row?{...JSON.parse(row.config),version:row.version}:
+    {version:0,title:'DF_ARCHIVE',intro:'',signature:'',avatar:'',icon:'',logo:''};
+}
+async function siteImages(db){
+  const site=await readSite(db);
+  return slots.map(name=>site[name]);
+}
+export async function siteSettings(env,post,data){
+  const db=env.DB;
+  if(!post)return json(await readSite(db));
+  const config={},version=data?.version;
+  if(!Number.isSafeInteger(version)||version<0)return error('请重新加载设置。');
+  for(const [name,max] of Object.entries({title:32,intro:150,signature:80})){
+    if(typeof data[name]!=='string'||data[name].length>max)return error('请检查文字长度。');
+    config[name]=data[name].trim();
+  }
+  if(!config.title)return error('请填写网站名称。');
+  for(const name of slots){
+    const path=data[name];
+    if(typeof path!=='string'||(path&&!imagePath.test(path)))return error('图片地址无效。');
+    config[name]=path;
+  }
+  for(const path of new Set(slots.map(k=>config[k]).filter(Boolean))){
+    const gate=await allowR2Read(env,1);
+    if(!gate.allowed)return error(gate.error,503);
+    if(!await env.IMAGES.head('writing/'+imagePath.exec(path)[1]))return error('图片不存在，请重新上传。');
+  }
+  if(!version)await db.prepare('CREATE TABLE IF NOT EXISTS site_profile(id INTEGER PRIMARY KEY,version INTEGER NOT NULL,config TEXT NOT NULL)').run();
+  const value=JSON.stringify(config);
+  const result=await (version?
+    db.prepare('UPDATE site_profile SET config=?,version=version+1 WHERE id=1 AND version=?').bind(value,version):
+    db.prepare('INSERT OR IGNORE INTO site_profile(id,version,config) VALUES(1,1,?)').bind(value)).run();
+  if(!result.meta.changes)return error('设置已在别处更新，请重新加载后再编辑。',409);
+  return json({...config,version:version+1});
 }
