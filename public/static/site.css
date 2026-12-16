@@ -295,7 +295,7 @@ h1,h2,h3{font-family:var(--font-head);font-weight:700;line-height:1.28;margin:0;
 }
 .row:hover .row-idx{color:var(--ink)}
 .row h3{font:700 22px/1.38 var(--font-head);letter-spacing:-.01em}
-.row p{margin:8px 0 10px;font:400 15px/1.7 var(--font-body);color:var(--muted)}
+#articles .row h3:not(:last-child){margin-bottom:8px}
 .row .arrow{width:24px;height:24px;color:var(--blue);transition:transform .22s,color .22s}
 .row:hover .arrow{transform:translate(4px,-4px);color:var(--magenta)}
 

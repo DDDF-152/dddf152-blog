@@ -8,7 +8,7 @@ const rows=Array.from(target.querySelectorAll('a.row'),a=>{
   const text=selector=>a.querySelector(selector)?.textContent||''
   return {href:a.getAttribute('href'),classes:a.className,category:filters.find(f=>f.key&&a.classList.contains(f.key))?.key,
     num:text('.row-idx'),label:text('.cat'),date:text('time'),duration:text('.read-dur'),demo:text('.meta small'),
-    pinned:text('h3 small'),title:a.querySelector('h3').lastChild.textContent,cover:a.querySelector('img')?.getAttribute('src'),summary:text('p'),
+    pinned:text('h3 small'),title:a.querySelector('h3').lastChild.textContent,cover:a.querySelector('img')?.getAttribute('src'),
     tags:Array.from(a.querySelectorAll('div > .tag-px'),t=>t.textContent)}
 })
 const category=ref('')
@@ -38,7 +38,7 @@ target.replaceChildren()
       <div class="meta"><span class="row-idx">{{ r.num }}</span><span class="cat">{{ r.label }}</span>
         <time>{{ r.date }}</time><span class="read-dur">{{ r.duration }}</span><small v-if="r.demo">{{ r.demo }}</small></div>
       <div><img v-if="r.cover" class="thumb" alt="" :src="r.cover" loading="lazy" decoding="async" fetchpriority="low">
-        <h3><small v-if="r.pinned" class="tag-px">{{ r.pinned }}</small>{{ r.title }}</h3><p>{{ r.summary }}</p><span v-for="tag in r.tags" :key="tag" class="tag-px">{{ tag }}</span></div>
+        <h3><small v-if="r.pinned" class="tag-px">{{ r.pinned }}</small>{{ r.title }}</h3><span v-for="tag in r.tags" :key="tag" class="tag-px">{{ tag }}</span></div>
       <svg class="arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></svg>
     </a>
     <p v-if="!visible.length" class="empty">这里还没有符合条件的文章。 <a href="/#articles" @click="select($event,filters[0])">查看全部</a></p>

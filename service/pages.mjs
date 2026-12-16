@@ -132,7 +132,7 @@ function home(html,posts){
   const rows=posts.map((p,i)=>`<a class="row ${p.category}" href="/article/${p.id}/">
     <div class="meta"><span class="row-idx">${serial(i)}</span><span class="cat">${names[p.category]}</span>
     <time>${date(p)}</time><span class="read-dur">${p.minutes} MIN</span></div>
-    <div>${cover(p,'thumb')}<h3>${esc(p.title)}</h3><p>${esc(p.summary.slice(0,72))}</p>${tags(p)}</div>
+    <div>${cover(p,'thumb')}<h3>${esc(p.title)}</h3>${tags(p)}</div>
     <svg class="arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></svg></a>`).join('');
   return html.replace(/<a (?:class="is-empty" )?href="\/archive\/\?kind=article"[^>]*><strong>(\d+)<\/strong>/,
       (_,n)=>`<a href="/archive/?kind=article"><strong>${Number(n)+posts.length}</strong>`)
