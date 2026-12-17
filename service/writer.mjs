@@ -18,7 +18,7 @@ const schema = `CREATE TABLE IF NOT EXISTS online_posts (
  version INTEGER NOT NULL, updated TEXT NOT NULL, draft TEXT NOT NULL,
  published TEXT, live TEXT, html TEXT, live_version INTEGER
 )`;
-const categories = new Set(['essay','book','life']);
+const categories = new Set(['essay','book','life','literature','thought','cinema','people']);
 export const author = catalog.author || 'DDDF152';
 const maxBytes=5*1024*1024;
 const mime={png:'image/png',jpg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
@@ -86,6 +86,13 @@ export async function editionStudio(env,url,post,data){
   if(post){
     const {id,action}=data;
     if(action!=='auto'&&(action!=='pick'||!Number.isSafeInteger(id)||!onlineId(id)))return error('请选择已发布的文章。');
+    if(data.note!==undefined&&(typeof data.note!=='string'||data.note.length>600))return error('编者按最多 600 字。');
+    if(data.art){
+      if(typeof data.art!=='string'||!imagePath.test(data.art))return error('请检查选刊封面。');
+      const gate=await allowR2Read(env,1);
+      if(!gate.allowed)return error(gate.error,503);
+      if(!await env.IMAGES.head('writing/'+imagePath.exec(data.art)[1]))return error('请重新上传选刊封面。');
+    }
     await db.prepare(editionTable).run();
     if(action==='auto'){
       await db.prepare('INSERT INTO edition_picks(day,post_id) VALUES(?,NULL) ON CONFLICT(day) DO UPDATE SET post_id=NULL').bind(day).run();
@@ -94,11 +101,15 @@ export async function editionStudio(env,url,post,data){
         .bind(day,id,id-OFFSET).run();
       if(!result.meta.changes)return error('文章已撤回或不可用，请刷新列表。',409);
     }
+    await db.prepare('CREATE TABLE IF NOT EXISTS edition_art(day TEXT PRIMARY KEY,path TEXT)').run();
+    await db.prepare('INSERT OR REPLACE INTO edition_art VALUES(?,?)').bind(day,action==='auto'?'':data.art||'').run();
+    await db.prepare('CREATE TABLE IF NOT EXISTS edition_notes(day TEXT PRIMARY KEY,note TEXT)').run();
+    await db.prepare('INSERT OR REPLACE INTO edition_notes VALUES(?,?)').bind(day,action==='auto'?'':data.note||'').run();
   }
   const posts=await livePosts(db,null,false,['article','daily']);
   const {pick,manual}=await editionChoice(db,posts,day);
   const compact=p=>({id:p.id,title:p.title,category:p.category,day:publishedDay(p)});
-  return json({day,manual,pick:pick?compact(pick):null,items:posts.filter(p=>p.kind==='article').map(compact)});
+  return json({day,manual,art:await editionArt(db,day),note:await notesFor(db,day),pick:pick?compact(pick):null,items:posts.filter(p=>p.kind==='article').map(compact)});
 }
 export async function hasLive(db,id){
   return onlineId(id) && (await readPublished(db,'SELECT id FROM online_posts WHERE id=? AND live IS NOT NULL',id-OFFSET)).length===1;
@@ -121,7 +132,10 @@ export async function photos(db,mode='all',path=''){
     'SELECT * FROM wall_photos ORDER BY id DESC';
   try{
     const stmt=db.prepare(query);
-    return (await (mode==='exists'?stmt.bind(path):stmt).all()).results;
+    const rows=(await (mode==='exists'?stmt.bind(path):stmt).all()).results;
+    if(mode!=='all')return rows;
+    const details=new Map((await optional(db,'SELECT * FROM photo_info')).map(x=>[x.path,x]));
+    return rows.map(p=>({...p,...details.get(p.url)}));
   }catch(e){if(/no such table: (?:main\.)?wall_photos/i.test(e.message))return [];throw e}
 }
 export async function photoStudio(env,post,data){
@@ -131,6 +145,7 @@ export async function photoStudio(env,post,data){
     await db.prepare('DELETE FROM wall_photos WHERE id=?').bind(data.id).run();
     return json({ok:true});
   }
+  const meta=['taken','place','camera'].map(k=>typeof data[k]==='string'?data[k].slice(0,70):'');
   const {url,title,album='',description=''}=data;
   const file=typeof url==='string'&&imagePath.exec(url);
   if(data.action!=='publish'||!file||typeof title!=='string'||!title.trim()||title.length>100||
@@ -142,6 +157,10 @@ export async function photoStudio(env,post,data){
   await db.prepare('CREATE TABLE IF NOT EXISTS wall_photos (id INTEGER PRIMARY KEY AUTOINCREMENT,url TEXT UNIQUE NOT NULL,title TEXT NOT NULL,album TEXT NOT NULL,description TEXT NOT NULL)').run();
   await db.prepare('INSERT INTO wall_photos(url,title,album,description) VALUES(?,?,?,?) ON CONFLICT(url) DO UPDATE SET title=excluded.title,album=excluded.album,description=excluded.description')
     .bind(url,title.trim(),album.trim(),description.trim()).run();
+  if(meta.some(Boolean)||data.download!==undefined){
+    await db.prepare('CREATE TABLE IF NOT EXISTS photo_info(path TEXT PRIMARY KEY,taken TEXT,place TEXT,camera TEXT,download INTEGER)').run();
+    await db.prepare('INSERT OR REPLACE INTO photo_info VALUES(?,?,?,?,?)').bind(url,...meta,data.download?1:0).run();
+  }
   return json({ok:true});
 }
 export async function uploadImage(req,env){
@@ -179,7 +198,8 @@ export async function uploadedImage(request,env,path,admin=false){
   if(!admin){
     const rows=await readPublished(env.DB,`SELECT id FROM online_posts WHERE live IS NOT NULL AND
       (instr(html,?)>0 OR json_extract(live,'$.cover')=?) LIMIT 1`,'src="'+path+'"',path);
-    if(!rows.length&&!(await photos(env.DB,"exists",path)).length&&!(await siteImages(env.DB)).includes(path))return missing();
+    if(!rows.length&&!(await photos(env.DB,"exists",path)).length&&!(await siteImages(env.DB)).includes(path)&&
+      !(await optional(env.DB,"SELECT 1 FROM edition_art a JOIN edition_picks p ON a.day=p.day JOIN online_posts o ON p.post_id=o.id+1000000000000 WHERE a.path=? AND a.day<=? AND o.live IS NOT NULL LIMIT 1",path,new Date(Date.now()+28800000).toISOString().slice(0,10))).length)return missing();
   }
   // Revalidate publication before letting a browser reuse a content-addressed image.
   const cache=admin?{'Cache-Control':'private, no-store'}:
@@ -208,7 +228,15 @@ function fields(data){
   }
   if((kind==='daily'||kind==='article')&&(typeof issue!=='string'||issue&&(!/^\d{4}-\d\d-\d\d$/.test(issue)||!Number.isFinite(Date.parse(issue))||
     new Date(issue).toISOString().slice(0,10)!==issue)))return null;
-  return {title:title.trim(),body,category,summary:summary.trim(),tags,cover,kind,inLab:!external&&data.inLab!==false,
+  const extra={};
+  for(const [k,n] of Object.entries({subtitle:120,series:60,fragment:350,mood:60,stage:60,related:240,changeNote:160,position:8})){
+    const v=data[k]??'';
+    if(typeof v!=='string'||v.length>n)return null;
+    extra[k]=v.trim();
+  }
+  extra.pin=!!data.pin;
+  extra.releaseAt='';
+  return {...extra,title:title.trim(),body,category,summary:summary.trim(),tags,cover,kind,inLab:!external&&data.inLab!==false,
     issue:kind==='daily'||kind==='article'?issue:'',link:external?new URL(link).href:''};
 }
 function unpack(row){
@@ -219,14 +247,14 @@ export async function studio(env,url,post,data){
   const db=env.DB;
   if(post && data.action==='preview'){
     if(typeof data.body!=='string'||data.body.length>60000)return error('正文最多 60000 字。');
-    return json({html:md.render(data.body)});
+    return json({html:renderText(data.body)});
   }
   // First authenticated visit upgrades existing installations without a manual migration.
   if((!post&&!url.searchParams.has('id'))||(post&&data.id===0))await db.prepare(schema).run();
   const id=post?data.id:Number(url.searchParams.get('id'));
   if(!post && !url.searchParams.has('id')){
     const rows=await db.prepare(`SELECT id,version,updated,published,live_version,
-      json_extract(draft,'$.kind') kind,json_extract(draft,'$.category') category,json_extract(draft,'$.title') title FROM online_posts ORDER BY updated DESC,id DESC`).all();
+      json_extract(draft,'$.releaseAt') releaseAt,json_extract(draft,'$.tags') tags,json_extract(draft,'$.series') series,json_extract(draft,'$.kind') kind,json_extract(draft,'$.category') category,json_extract(draft,'$.title') title FROM online_posts ORDER BY updated DESC,id DESC`).all();
     return json({items:rows.results.map(r=>({...r,id:r.id+OFFSET,modified:r.live_version!==r.version}))});
   }
   if(!post){
@@ -235,6 +263,7 @@ export async function studio(env,url,post,data){
     return row?json(unpack(row)):missing();
   }
   const {action,version}=data;
+  if(id||action==='batch')await ensureVersions(db);
   if(action==='batch'){
     const op=data.op;
     if(!['withdraw','delete'].includes(op))return error('未知批量操作。');
@@ -248,13 +277,13 @@ export async function studio(env,url,post,data){
         const r=await db.prepare('DELETE FROM online_posts WHERE id=?').bind(rid).run();
         affected+=Number(r.meta?.changes||0);
       }else{
-        const r=await db.prepare('UPDATE online_posts SET published=NULL, live=NULL, html=NULL, live_version=NULL, updated=?, version=version+1 WHERE id=? AND live IS NOT NULL').bind(now,rid).run();
+        const r=await db.prepare('UPDATE online_posts SET published=NULL, live=NULL, html=NULL, live_version=NULL, draft=json_remove(draft,\'$.releaseAt\'), updated=?, version=version+1 WHERE id=? AND live IS NOT NULL').bind(now,rid).run();
         affected+=Number(r.meta?.changes||0);
       }
     }
     return json({ok:true,op,affected});
   }
-  if(!['draft','publish','withdraw','delete'].includes(action))return error('未知操作。');
+  if(!['schedule','draft','publish','withdraw','delete'].includes(action))return error('未知操作。');
   if(!Number.isSafeInteger(version)||!(onlineId(id)&&version>0||id===0&&version===0))return error('文章版本无效。');
   const now=new Date().toISOString();
   if(action==='delete'||action==='withdraw'){
@@ -264,18 +293,23 @@ export async function studio(env,url,post,data){
       return result.meta.changes?json({deleted:true}):conflict();
     }
     const row=await db.prepare(`UPDATE online_posts SET published=NULL, live=NULL, html=NULL, live_version=NULL,
-      updated=?, version=version+1 WHERE id=? AND version=? RETURNING *`).bind(now,id-OFFSET,version).first();
+      draft=json_remove(draft,'$.releaseAt'), updated=?, version=version+1 WHERE id=? AND version=? RETURNING *`).bind(now,id-OFFSET,version).first();
     return row?json(unpack(row)):conflict();
   }
   const draft=fields(data);
   if(!draft)return error('请检查标题、正文、日期和封面。项目及友链需填写完整的 http 或 https 地址。');
   if(!draft.title&&!draft.body.trim())return error('请填写标题或正文。');
   const publish=action==='publish';
+  if(action==='schedule'){
+    const t=Date.parse(data.releaseAt);
+    if(!Number.isFinite(t)||t<=Date.now())return error('请选择将来的发布时间。');
+    draft.releaseAt=new Date(t).toISOString();
+  }
   if(draft.kind==='moment'&&!draft.title){
     draft.autoTitle=true;
     draft.title=draft.body.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/[#>*_]+/g,'').trim().slice(0,32)||'图片动态';
   }
-  if(publish&&(!draft.title||(!draft.body.trim()&&!draft.link)))return error('发布前请填写标题和正文。');
+  if((publish||action==='schedule')&&(!draft.title||(!draft.body.trim()&&!draft.link)))return error('发布前请填写标题和正文。');
   if(publish&&draft.kind==='article'&&draft.issue){
     const used=await db.prepare("SELECT id FROM online_posts WHERE live IS NOT NULL AND id<>? AND json_extract(live,'$.issue')=? LIMIT 1").bind(id?id-OFFSET:0,draft.issue).first();
     if(used)return error('这一天已有选刊，请换一天或先清除原文的选刊日期。',409);
@@ -283,11 +317,12 @@ export async function studio(env,url,post,data){
   const text=JSON.stringify(draft);
   let live=null,html=null;
   if(publish){
-    html=md.render(draft.body);
+    html=renderText(draft.body);
     if(new TextEncoder().encode(html).length>600000)return error('文章格式过于复杂，请拆成两篇。');
     const summary=draft.summary||draft.body.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/[#>*_`\s]+/g,' ').trim().slice(0,110);
     const tags=[...new Set(draft.tags.split(/[，,\s#]+/).filter(Boolean))];
-    live=JSON.stringify({autoTitle:!!draft.autoTitle,signature:signature(html,draft.title,tags),kind:draft.kind,inLab:draft.inLab,issue:draft.issue,link:draft.link,title:draft.title,category:draft.category,summary,tags,cover:draft.cover,
+    const {subtitle,series,fragment,mood,stage,related,changeNote,position,pin}=draft;
+    live=JSON.stringify({subtitle,series,fragment,mood,stage,related,changeNote,position,pin,autoTitle:!!draft.autoTitle,signature:signature(html,draft.title,tags),kind:draft.kind,inLab:draft.inLab,issue:draft.issue,link:draft.link,title:draft.title,category:draft.category,summary,tags,cover:draft.cover,
       minutes:Math.max(1,Math.ceil(draft.body.length/400))});
   }
   let stmt;
@@ -313,7 +348,7 @@ async function readSite(db){
 }
 async function siteImages(db){
   const site=await readSite(db);
-  return slots.map(name=>site[name]);
+  return [...slots.map(name=>site[name]),site.layout?.day,site.layout?.night,site.layout?.featureCover];
 }
 export async function siteSettings(env,post,data){
   const db=env.DB;
@@ -330,7 +365,24 @@ export async function siteSettings(env,post,data){
     if(typeof path!=='string'||(path&&!imagePath.test(path)))return error('图片地址无效。');
     config[name]=path;
   }
-  for(const path of new Set(slots.map(k=>config[k]).filter(Boolean))){
+  const previous=await readSite(db);
+  if(previous.layout)config.layout=previous.layout;
+  if(data.layout){
+    const layout={};
+    for(const [name,len] of Object.entries({status:14,signMode:18,signs:1200,modules:500,nav:400,mobile:500,feature:20,featureUntil:10,featureTitle:120,featureSubtitle:120,books:12000,collections:12000,limit:4,featureY:3,labels:300,compact:8})){
+      const v=data.layout[name]??'';
+      if(typeof v!=='string'||v.length>len)return error('请检查布局、书架或专题文字长度。');
+      layout[name]=v.trim();
+    }
+    layout.showSummary=!!data.layout.showSummary;
+    for(const k of ['day','night','featureCover']){
+      const path=data.layout[k]||'';
+      if(typeof path!=='string'||path&&!imagePath.test(path))return error('背景图片地址无效。');
+      layout[k]=path;
+    }
+    config.layout=layout;
+  }
+  for(const path of new Set([...slots.map(k=>config[k]),config.layout?.day,config.layout?.night,config.layout?.featureCover].filter(Boolean))){
     const gate=await allowR2Read(env,1);
     if(!gate.allowed)return error(gate.error,503);
     if(!await env.IMAGES.head('writing/'+imagePath.exec(path)[1]))return error('图片不存在，请重新上传。');
@@ -342,4 +394,147 @@ export async function siteSettings(env,post,data){
     db.prepare('INSERT OR IGNORE INTO site_profile(id,version,config) VALUES(1,1,?)').bind(value)).run();
   if(!result.meta.changes)return error('设置已在别处更新，请重新加载后再编辑。',409);
   return json({...config,version:version+1});
+}
+
+function renderText(source){
+  const notes=new Map();
+  let fence='';
+  const text=source.split('\n').map(line=>{
+    const marker=line.match(/^ {0,3}(`{3,}|~{3,})/);
+    if(marker){fence=fence&&marker[1].startsWith(fence)?'':fence||marker[1];return line}
+    if(fence)return line;
+    const match=line.match(/^\[\^([\w-]{1,32})\]:\s*(.+)$/);
+    if(match){notes.set(match[1],match[2]);return ''}
+    return line;
+  }).join('\n');
+  if(!notes.size)return md.render(source);
+  const ids=[...notes.keys()];
+  const body=md.render(text.replace(/\[\^([\w-]{1,32})\]/g,(token,id)=>notes.has(id)?'[〔'+(ids.indexOf(id)+1)+'〕](#fn-'+id+')':token));
+  return body+'<section class="footnotes"><h3>注释与参考</h3><ol>'+ids.map(id=>'<li id="fn-'+id+'">'+md.renderInline(notes.get(id))+'</li>').join('')+'</ol></section>';
+}
+async function ensureVersions(db){
+  await db.prepare('CREATE TABLE IF NOT EXISTS draft_versions(post INTEGER,version INTEGER,updated TEXT,draft TEXT,PRIMARY KEY(post,version))').run();
+  await db.prepare(`CREATE TRIGGER IF NOT EXISTS save_revision BEFORE UPDATE ON online_posts BEGIN
+    INSERT OR IGNORE INTO draft_versions VALUES(OLD.id,OLD.version,OLD.updated,OLD.draft);
+    DELETE FROM draft_versions WHERE post=OLD.id AND version<=OLD.version-30;
+  END`).run();
+  await db.prepare('CREATE TRIGGER IF NOT EXISTS clear_revisions AFTER DELETE ON online_posts BEGIN DELETE FROM draft_versions WHERE post=OLD.id; END').run();
+}
+export async function due(env){
+  const rows=await readPublished(env.DB,"SELECT id,version,draft FROM online_posts WHERE json_extract(draft,'$.releaseAt') > '' AND json_extract(draft,'$.releaseAt')<=? LIMIT 5",new Date().toISOString());
+  for(const row of rows){
+    const result=await studio(env,null,true,{...JSON.parse(row.draft),id:row.id+OFFSET,version:row.version,action:'publish'});
+    if(!result.ok)console.warn('Scheduled post pending',row.id,result.status);
+  }
+}
+async function optional(db,sql,...args){
+  try{const stmt=db.prepare(sql);return (await (args.length?stmt.bind(...args):stmt).all()).results}
+  catch(e){if(/no such table/i.test(e.message))return [];throw e}
+}
+export async function editionArt(db,day){
+  return (await optional(db,'SELECT path FROM edition_art WHERE day=?',day))[0]?.path||'';
+}
+export async function notesFor(db,day){
+  return (await optional(db,'SELECT note FROM edition_notes WHERE day=?',day))[0]?.note||'';
+}
+export async function library(env,url,post,data){
+  const db=env.DB;
+  const mode=url.searchParams.get('mode');
+  if(mode==='snapshots'){
+    if(post&&data.action==='snapshot')return await snapshot(env,true)||error('未配置存储。');
+    if(url.searchParams.has('slot'))return getSnapshot(env,url.searchParams.get('slot'));
+    return json({items:await optional(db,'SELECT slot,stamp,size FROM df_snapshots ORDER BY stamp DESC')});
+  }
+  if(mode==='history'){
+    const id=Number(url.searchParams.get('id'));
+    if(!onlineId(id))return error('请先保存稿件。');
+    const rows=await optional(db,'SELECT * FROM draft_versions WHERE post=? ORDER BY version DESC LIMIT 30',id-OFFSET);
+    return json({items:rows.map(r=>({...r,draft:JSON.parse(r.draft)}))});
+  }
+  if(mode==='media'){
+    const list=await optional(db,"SELECT key,size,updated FROM r2_objects WHERE key LIKE 'writing/%' ORDER BY updated DESC");
+    const all=await optional(db,'SELECT id,draft,live,html FROM online_posts');
+    const wall=await photos(db),site=await siteImages(db);
+    const used=new Map();
+    function mark(path,name){if(!used.has(path))used.set(path,new Set());used.get(path).add(name)}
+    for(const row of all)for(const path of ((row.draft+' '+row.live+' '+row.html).match(/\/api\/images\/[a-f0-9]{64}\.(?:png|gif|jpg|webp)/g)||[]))mark(path,JSON.parse(row.draft).title||'稿件');
+    for(const {path} of await optional(db,'SELECT path FROM edition_art'))if(path)mark(path,'每日选刊');
+    for(const p of wall)mark(p.url,'照片墙');
+    for(const path of site)if(path)mark(path,'站点设置');
+    if(post){
+      if(!imagePath.test(data.path)||typeof data.name!=='string'||data.name.length>90||typeof data.group!=='string'||data.group.length>40)return error('请检查媒体信息。');
+      if(data.trash&&used.has(data.path))return error('图片正在使用，无法移入回收站。');
+      await db.prepare('CREATE TABLE IF NOT EXISTS media_labels(path TEXT PRIMARY KEY,name TEXT,folder TEXT,trash INTEGER)').run();
+      await db.prepare('INSERT OR REPLACE INTO media_labels VALUES(?,?,?,?)').bind(data.path,data.name,data.group,data.trash?1:0).run();
+    }
+    const labels=new Map((await optional(db,'SELECT * FROM media_labels')).map(x=>[x.path,x]));
+    return json({items:list.map(x=>{
+      const path='/api/images/'+x.key.slice(8);
+      return {...x,path,...labels.get(path),used:[...(used.get(path)||[])]};
+    })});
+  }
+  if(mode==='stats'){
+    const posts=await livePosts(db);
+    const views=await optional(db,'SELECT * FROM visit_daily ORDER BY day DESC LIMIT 1200');
+    const votes=await optional(db,'SELECT topic,COUNT(*) AS total FROM reactions GROUP BY topic');
+    const logs=await optional(db,'SELECT * FROM desk_log ORDER BY id DESC LIMIT 60');
+    const privateNotes=await optional(db,'SELECT * FROM inbox_private ORDER BY id DESC LIMIT 100');
+    return json({posts,views,votes,logs,privateNotes});
+  }
+  if(mode==='export'){
+    const tables={};
+    for(const name of ['online_posts','draft_versions','wall_photos','site_profile','messages','reactions','edition_picks','edition_notes','edition_art','media_labels','inbox_private','reader_votes','photo_info','guest_meta']){
+      tables[name]=await optional(db,'SELECT * FROM '+name);
+    }
+    return json({format:'DF-152/1',created:new Date().toISOString(),tables});
+  }
+  return error('未知管理项目。');
+}
+export async function deskLog(db,path,data){
+  await db.prepare('CREATE TABLE IF NOT EXISTS desk_log(id INTEGER PRIMARY KEY,stamp TEXT,action TEXT,target TEXT)').run();
+  await db.prepare('INSERT INTO desk_log(stamp,action,target) VALUES(?,?,?)').bind(new Date().toISOString(),path.split('/').pop(),String(data.action||'save').slice(0,20)+' '+(Number(data.id)||'')).run();
+}
+
+const enc=new TextEncoder();
+async function backupKey(env){
+  const bytes=await crypto.subtle.digest('SHA-256',enc.encode('DF152/snapshot/v1/'+(env.BACKUP_KEY||env.ADMIN_KEY)));
+  return crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt']);
+}
+export async function snapshot(env,manual=false){
+  if(!env.IMAGES||!env.ADMIN_KEY||env.ADMIN_KEY.length<32)return;
+  const db=env.DB,date=new Date(Date.now()+28800000),day=date.toISOString().slice(0,10);
+  if(!manual&&date.getUTCHours()!==3)return;
+  await db.prepare('CREATE TABLE IF NOT EXISTS df_snapshots(slot TEXT PRIMARY KEY,stamp TEXT,size INTEGER,hash TEXT)').run();
+  const last=await db.prepare('SELECT * FROM df_snapshots ORDER BY stamp DESC LIMIT 1').first();
+  if(!manual&&last?.stamp===day)return;
+  const source=await (await library(env,new URL('https://local/?mode=export'),false,{})).json();
+  if(!manual&&!Object.values(source.tables).some(rows=>rows.length))return;
+  const raw=enc.encode(JSON.stringify(source.tables));
+  if(raw.length>24000000)return error('数据量较大，请使用手动备份。');
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw))).join('.');
+  const weekly=date.getUTCDay()===0;
+  if(!manual&&!weekly&&last?.hash===hash)return json({unchanged:true});
+  const slot=manual?'manual':weekly?'week'+(Math.floor(date.getTime()/604800000)%4):'day'+date.getUTCDay();
+  const object='private/v1/'+slot+'.bin',iv=crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(slot)},await backupKey(env),raw);
+  const file=new Uint8Array(12+ciphertext.byteLength);
+  file.set(iv);file.set(new Uint8Array(ciphertext),12);
+  const gate=await allowR2Write(env,file.length,object);
+  if(!gate.allowed)return error(gate.error,gate.status||503);
+  await env.IMAGES.put(object,file);
+  await recordR2Object(db,object,file.length);
+  await db.prepare('INSERT OR REPLACE INTO df_snapshots VALUES(?,?,?,?)').bind(slot,day,file.length,hash).run();
+  return json({slot,day});
+}
+async function getSnapshot(env,slot){
+  if(!/^(?:day[1-6]|week[0-3]|manual)$/.test(slot))return error('快照无效。');
+  const gate=await allowR2Read(env,1);
+  if(!gate.allowed)return error(gate.error,503);
+  const obj=await env.IMAGES.get('private/v1/'+slot+'.bin');
+  if(!obj)return missing();
+  const file=new Uint8Array(await new Response(obj.body).arrayBuffer());
+  try{
+    const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:file.slice(0,12),additionalData:enc.encode(slot)},await backupKey(env),file.slice(12));
+    return json({format:'DF-152/1',tables:JSON.parse(new TextDecoder().decode(raw))});
+  }catch{return error('无法解密，请检查创建快照时使用的密钥。')}
 }
