@@ -6,11 +6,6 @@ const store=(k,v)=>{try{localStorage.setItem('journal.'+k,JSON.stringify(v))}cat
 const load=(k,fallback)=>{try{return JSON.parse(localStorage.getItem('journal.'+k))??fallback}catch{return fallback}};
 const el=(tag,text)=>{const item=document.createElement(tag);item.textContent=text;return item};
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-if(!document.querySelector('script[data-online]')){
-const menu=$('#explore');
-document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.open=false},{signal});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')menu.open=false},{signal});
-}
 const clock=$('#clock');
 if(clock){
   const tick=()=>clock.textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});
@@ -23,9 +18,9 @@ all('[data-copy],[data-share]').forEach(b=>b.onclick=async()=>{
 });
 const collection=$('.channel .tiles, .channel .masonry, .channel .flow');
 const onward={
-  '/read/chatter/':['还没有发布杂谈。','读一篇长文','/archive/?kind=article'],
+  '/read/chatter/':['还没有发布杂谈。','读一篇长文','/#articles'],
   '/read/moment/':['还没有发布动态。','去留言板坐坐','/messages/'],
-  '/read/daily/':['首期选刊尚未发布。','翻阅文章归档','/archive/'],
+  '/read/daily/':['首期选刊尚未发布。','浏览文章列表','/#articles'],
   '/explore/photowall/':['还没有公开的照片。','去灵境看星图','/lab/'],
   '/explore/projects/':['还没有公开的项目。','看看友链','/explore/friends/'],
   '/explore/friends/':['还没有收录友链。']

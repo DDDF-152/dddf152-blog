@@ -2,11 +2,8 @@
 (()=>{
   // Capture the server-rendered index before any page widgets mutate it.
   if(document.querySelector('script[data-online]')&&!location.search&&
-    (location.pathname==='/'||location.pathname==='/archive/')){
-    const preview=document.getElementById('initial-archive');
-    const archive=preview?.textContent;
-    preview?.remove();
-    window.blogInitialIndex={path:location.pathname,html:document.documentElement.outerHTML,archive};
+    location.pathname==='/'){
+    window.blogInitialIndex={path:'/',html:document.documentElement.outerHTML};
   }
   const mounts=[];
   let controller=new AbortController();

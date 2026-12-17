@@ -7,13 +7,12 @@ let app
 function mount(){
   const header=document.querySelector('header')
   const links=selector=>Array.from(header.querySelectorAll(selector),a=>({
-    href:a.getAttribute('href'),text:a.textContent,wide:a.classList.contains('wide-nav')
+    href:a.getAttribute('href'),text:a.textContent
   }))
   const props={
     name:header.querySelector('.brand-word').textContent,
-    primary:links('nav > a:not([href="/about/"])'),more:links('#explore a'),
+    primary:links('nav > a'),
     home:!!document.querySelector('#articles .filters'),
-    archive:location.pathname==='/archive/'&&!!document.querySelector('.timeline'),
     discussion:!!document.querySelector('#responses')
   }
   app=createApp(App,props)

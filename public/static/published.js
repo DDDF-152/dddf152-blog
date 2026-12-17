@@ -16,11 +16,7 @@ window.blogPage(()=>{
     const age=today-Math.floor(Date.parse(el.dataset.started)/86400000);
     el.textContent=age>0?'建站 '+age+' 天':'建站首日';
   }
-  if($('.journal-home')){
-    if(query){location.replace('/archive/'+location.search);return}
-    return;
-  }
-  if(location.pathname==='/archive/')return;
+  if($('.journal-home'))return;
   if(!form||form.classList.contains('edition'))return;
   for(const input of form.querySelectorAll('[name]'))input.value=value(input.name);
   for(const key of ['group','tag']){

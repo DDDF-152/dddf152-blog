@@ -1,12 +1,11 @@
 <script setup>
-import {ref,onMounted,onUnmounted} from 'vue'
+import {ref} from 'vue'
 import Articles from './Articles.vue'
-import Archive from './Archive.vue'
 import Discussion from './Discussion.vue'
-defineProps(['name','primary','more','home','archive','discussion'])
+defineProps(['name','primary','home','discussion'])
 const path=location.pathname
 const dark=ref(document.documentElement.dataset.theme==='dark')
-const menu=ref(null), search=ref(''), open=ref(false)
+const search=ref(new URLSearchParams(location.search).get('q')||'')
 const dialog=document.querySelector('#find')
 dialog.replaceChildren()
 function toggle(){
@@ -16,16 +15,6 @@ function toggle(){
   try{localStorage.theme=document.documentElement.dataset.theme}catch{}
   window.themeChanged?.(previous)
 }
-function close(e){if(!menu.value?.contains(e.target))open.value=false}
-onMounted(()=>{
-  document.addEventListener('click',close)
-  document.addEventListener('keydown',closeEscape)
-})
-function closeEscape(e){if(e.key==='Escape')open.value=false}
-onUnmounted(()=>{
-  document.removeEventListener('click',close)
-  document.removeEventListener('keydown',closeEscape)
-})
 </script>
 <template>
   <div class="wrap bar">
@@ -38,13 +27,7 @@ onUnmounted(()=>{
       <span class="brand-word">{{ name }}</span><em class="brand-tag" aria-hidden="true">LOG.07</em>
     </a>
     <nav>
-      <a v-for="item in primary" :key="item.href" :class="{'wide-nav':item.wide}" :href="item.href" :aria-current="path===item.href?'page':null">{{ item.text }}</a>
-      <details ref="menu" id="explore" :open="open" @toggle="open=$event.target.open">
-        <summary>探索</summary><div class="navgrid">
-          <a v-for="item in more" :key="item.href" :href="item.href" :aria-current="path===item.href?'page':null">{{ item.text }}</a>
-        </div>
-      </details>
-      <a href="/about/" :aria-current="path==='/about/'?'page':null">关于</a>
+      <a v-for="item in primary" :key="item.href" :href="item.href" :aria-current="(path===item.href||item.href==='/lab/'&&path.startsWith('/lab/')||item.href==='/read/moment/'&&path==='/read/chatter/')?'page':null">{{ item.text }}</a>
     </nav>
     <div class="tools">
       <button type="button" id="search" aria-label="搜索文章" title="搜索文章" @click="dialog.showModal()"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
@@ -54,11 +37,10 @@ onUnmounted(()=>{
     </div>
   </div>
   <Teleport to="#find">
-    <form action="/archive/"><label>搜索文章<input v-model="search" name="q" type="search" placeholder="标题、正文或标签…" required autofocus></label>
+    <form action="/#articles"><label>搜索文章<input v-model="search" name="q" type="search" placeholder="标题、正文或标签…" required autofocus></label>
       <button class="btn">搜索</button> <button type="button" @click="dialog.close()">取消</button>
     </form>
   </Teleport>
   <Articles v-if="home"/>
-  <Archive v-if="archive"/>
   <Discussion v-if="discussion"/>
 </template>

@@ -1,8 +1,18 @@
 <script setup>
 import {ref,computed,onMounted,onUnmounted} from 'vue'
 const target=document.querySelector('#articles')
+const params=new URLSearchParams(location.search)
+const term=['q','tag','date'].map(k=>params.get(k)?.trim()).filter(Boolean).join(' · ')
+function filterLink(a){
+  const url=new URL(a.href)
+  for(const key of ['q','tag','date']){
+    if(params.get(key))url.searchParams.set(key,params.get(key))
+    else url.searchParams.delete(key)
+  }
+  return url.pathname+url.search+url.hash
+}
 const filters=Array.from(target.querySelectorAll('.filters a'),a=>({
-  label:a.textContent,href:a.getAttribute('href'),key:new URL(a.href).searchParams.get('cat')||''
+  label:a.textContent,href:filterLink(a),key:new URL(a.href).searchParams.get('cat')||''
 }))
 const rows=Array.from(target.querySelectorAll('a.row'),a=>{
   const text=selector=>a.querySelector(selector)?.textContent||''
@@ -34,13 +44,14 @@ target.replaceChildren()
     <div class="listhead"><h2><span class="sec-num">05 //</span>文章列表</h2>
       <div class="filters"><a v-for="f in filters" :key="f.key" :class="{selected:f.key===category}" :href="f.href" @click="select($event,f)">{{ f.label }}</a></div>
     </div>
-    <a v-for="r in rows" :key="r.href" :hidden="!!category&&r.category!==category" :class="r.classes" :href="r.href">
+    <p v-if="term" style="overflow-wrap:anywhere">筛选结果 · {{ term }}　<a href="/#articles">清除筛选 ×</a></p>
+    <a v-for="r in rows"  :key="r.href" :hidden="!!category&&r.category!==category" :class="r.classes" :href="r.href">
       <div class="meta"><span class="row-idx">{{ r.num }}</span><span class="cat">{{ r.label }}</span>
         <time>{{ r.date }}</time><span class="read-dur">{{ r.duration }}</span><small v-if="r.demo">{{ r.demo }}</small></div>
       <div><img v-if="r.cover" class="thumb" alt="" :src="r.cover" loading="lazy" decoding="async" fetchpriority="low">
         <h3><small v-if="r.pinned" class="tag-px">{{ r.pinned }}</small>{{ r.title }}</h3><span v-for="tag in r.tags" :key="tag" class="tag-px">{{ tag }}</span></div>
       <svg class="arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></svg>
     </a>
-    <p v-if="!visible.length" class="empty">这里还没有符合条件的文章。 <a href="/#articles" @click="select($event,filters[0])">查看全部</a></p>
+    <p v-if="!visible.length" class="empty">这里还没有符合条件的文章。 <a href="/#articles" @click="!term && select($event,filters[0])">查看全部</a></p>
   </Teleport>
 </template>

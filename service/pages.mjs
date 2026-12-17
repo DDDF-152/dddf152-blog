@@ -1,5 +1,5 @@
 import {editionChoice,photos,livePosts,onlineId} from './writer.mjs';
-import shell,{archiveShell} from './shell.mjs';
+import shell from './shell.mjs';
 
 const kinds={article:'文章',chatter:'动态',moment:'动态',daily:'每日选刊',projects:'项目',friends:'友链'};
 const names={essay:'长文',book:'读书',life:'随笔'};
@@ -9,7 +9,7 @@ const tags=p=>p.tags.map(t=>`<span class="tag-px">#${esc(t)}</span>`).join('');
 const cover=(p,cls)=>p.cover?`<img class="${cls}" src="${esc(p.cover)}" alt="" loading="lazy" decoding="async" fetchpriority="low">`:'';
 const serial=i=>String(i+1).padStart(3,'0');
 function reader(p){
-  const extra=p.tags.map(t=>`<a class="tag-px" href="/archive/?tag=${encodeURIComponent(t)}">#${esc(t)}</a>`).join('')+cover(p,'wide');
+  const extra=p.tags.map(t=>`<a class="tag-px" href="/?tag=${encodeURIComponent(t)}#articles">#${esc(t)}</a>`).join('')+cover(p,'wide');
   const values={EXTRA:extra,BODY:p.body,TITLE:esc(p.title),CATEGORY:p.kind==='article'?names[p.category]:kinds[p.kind],DATE:date(p),
     ID:p.id,CLASS:p.category,MINUTES:p.minutes};
   return shell.replace(/@@([A-Z]+)@@/g,(_,k)=>values[k]??'');
@@ -42,7 +42,7 @@ async function edition(html,posts,url,db){
   const card=pick?'<section class="tile">'+cover(pick,'')+'<time>'+ (chosen?'作者选荐':'每日重读')+'　/　'+(pick.kind==='daily'?'往期选刊':names[pick.category])+'</time>'+
     '<h2><a href="'+link+'">'+esc(pick.title)+'</a></h2><p>'+esc(pick.summary)+'</p>'+
     '<small>原文发布于 '+original(pick)+'</small><a class="readlink" href="'+link+'">阅读原文 ↗</a></section>':
-    '<p>这一天还没有可选的作品。 <a href="/archive/">浏览归档 ↗</a></p>';
+    '<p>这一天还没有可选的作品。 <a href="/#articles">浏览文章 ↗</a></p>';
   const past=posts.filter(p=>p.kind==='daily'&&p!==pick).map(p=>'<a class="line" href="/article/'+p.id+'/"><time>'+esc(p.issue||original(p))+'</time>'+esc(p.title)+'</a>').join('');
   return html.replace('<input type="date" aria-label="翻阅日期" name="date" required>',()=>'<input type="date" aria-label="翻阅日期" name="date" max="'+today+'" value="'+day+'" required>')
     .replace('<time class="issue-day"></time>',()=>'<time class="issue-day" datetime="'+day+'">'+day.replaceAll('-','.')+'</time>')
@@ -110,50 +110,29 @@ function about(html,posts){
     return '<i class="h'+Math.min(n,4)+'" title="'+day+' · '+n+' 条"></i>';
   });
   return result.replace(/<div class="heat">[\s\S]*?<\/div>/,()=>'<div class="heat">'+cells.join('')+'</div>')
-    .replace(/(<a href="\/archive\/\?kind=article">文章 )(\d+)/,(_,label,n)=>label+(Number(n)+posts.filter(p=>p.kind==='article').length));
+    .replace(/(<a href="\/#articles">文章 )(\d+)/,(_,label,n)=>label+(Number(n)+posts.filter(p=>p.kind==='article').length));
 }
-function home(html,posts){
-  // Reuse this request's public D1 rows; searches still request a fresh full index.
-  if(archiveShell&&posts.length<=30){
-    const preview=archive(archiveShell,posts);
-    if(preview.length<=32000){
-      const payload=JSON.stringify(preview).replaceAll('<','\\u003c');
-      html=html.replace('</head>',()=>'<script id="initial-archive" type="application/json">'+payload+'</script></head>');
-    }
-  }
-  posts=posts.filter(p=>p.kind==='article');
-  if(!posts.length)return html;
+function home(html,writing,url){
+  const posts=writing.filter(p=>p.kind==='article');
+  const params=url.searchParams;
+  const query=params.get('q')?.trim().toLowerCase(), tag=params.get('tag'), day=params.get('date');
+  const results=query||tag||day?writing.filter(p=>
+    (!tag||p.tags.includes(tag))&&(!day||date(p)===day.replaceAll('-','.'))&&
+    (!query||[p.title,p.summary,...p.tags,(p.body||'').replace(/<[^>]+>/g,' ')].some(t=>t?.toLowerCase().includes(query)))):posts;
   const first=posts[0];
-  const feature=`<section class="deck feature" aria-label="最新文章"><a class="sheet" href="/article/${first.id}/">
+  const feature=first&&`<section class="deck feature" aria-label="最新文章"><a class="sheet" href="/article/${first.id}/">
     ${cover(first,'')}<div class="sheet-copy"><div class="sheet-info"><span>01 // 最新文章</span>
     <time>${date(first)}</time></div><h2>${esc(first.title)}</h2><p>${esc(first.summary.slice(0,58))}</p></div></a></section>`;
-  const rows=posts.map((p,i)=>`<a class="row ${p.category}" href="/article/${p.id}/">
-    <div class="meta"><span class="row-idx">${serial(i)}</span><span class="cat">${names[p.category]}</span>
+  const rows=results.map((p,i)=>`<a class="row ${p.category}" href="/article/${p.id}/">
+    <div class="meta"><span class="row-idx">${serial(i)}</span><span class="cat">${p.kind==='article'?names[p.category]:kinds[p.kind]}</span>
     <time>${date(p)}</time><span class="read-dur">${p.minutes} MIN</span></div>
     <div>${cover(p,'thumb')}<h3>${esc(p.title)}</h3>${tags(p)}</div>
     <svg class="arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></svg></a>`).join('');
-  return html.replace(/<a (?:class="is-empty" )?href="\/archive\/\?kind=article"[^>]*><strong>(\d+)<\/strong>/,
-      (_,n)=>`<a href="/archive/?kind=article"><strong>${Number(n)+posts.length}</strong>`)
+  return html.replace(/<a (?:class="is-empty" )?href="\/#articles"[^>]*><strong>(\d+)<\/strong>/,
+      (_,n)=>`<a href="/#articles"><strong>${Number(n)+posts.length}</strong>`)
     .replace(/<span class="px-meta standby-chip">[^<]*<\/span>/,'')
-    .replace(/<!--feature-->[\s\S]*?<!--\/feature-->/,()=>feature)
-    .replace(/<!--online-rows-->(?:<p class="empty">.*?<\/p>)?/,()=>rows);
-}
-function archive(html,posts){
-  if(!posts.some(p=>p.kind==='daily'))html=html.replace(/<option value="daily"[^>]*>往期选刊<\/option>/,'');
-  if(!posts.length)return html;
-  const extra={},counts=new Map();
-  const rows=posts.map((p,i)=>{
-    for(const tag of p.tags)counts.set(tag,(counts.get(tag)||0)+1);
-    extra[p.id]={title:p.title,kind:p.kind,category:p.category,year:date(p).slice(0,4),summary:p.summary,
-      labels:p.tags,cover:p.cover,day:'',body:(p.body||'').replace(/<[^>]+>/g,' ')};
-    return `<a href="/article/${p.id}/" data-entry="${p.id}" class="line"><span class="arch-idx">${serial(i)}</span>
-      <time>${date(p)}</time> <small>${kinds[p.kind]}</small> <strong>${esc(p.title)}</strong>${tags(p)}</a>`;
-  }).join('');
-  const links=[...counts].map(([t,n])=>`<a href="?tag=${encodeURIComponent(t)}">#${esc(t)} · ${n}</a>`).join('');
-  return html.replace(/(<script id="search-index" type="application\/json">)([\s\S]*?)(<\/script>)/,
-      (_,open,index,end)=>open+JSON.stringify({...JSON.parse(index),...extra}).replaceAll('<','\\u003c')+end)
-    .replace('<!--online-tags-->',()=>links?'<div class="actions taglist"><a href="/archive/">全部标签</a>'+links+'</div>':'')
-    .replace(/<!--online-entries-->(?:<p>暂无匹配内容。.*?<\/p>)?/,()=>rows);
+    .replace(/<!--feature-->[\s\S]*?<!--\/feature-->/,match=>feature||match)
+    .replace(/<!--online-rows-->(?:<p class="empty">.*?<\/p>)?/,match=>rows||match);
 }
 export async function onlinePage(request,env,url){
   const response=(html,status=200)=>new Response(request.method==='HEAD'?null:html,{status,
@@ -162,24 +141,28 @@ export async function onlinePage(request,env,url){
     const match=/^\/article\/([1-9]\d{12})\/?$/.exec(url.pathname);
     if(!match||!onlineId(Number(match[1])))return env.ASSETS.fetch(request);
     const [post]=await livePosts(env.DB,Number(match[1]),true);
-    return post?response(reader(post)):response('<meta charset="utf-8"><p>文章未公开或已移除。</p><a href="/archive/">返回归档</a>',404);
+    return post?response(reader(post)):response('<meta charset="utf-8"><p>文章未公开或已移除。</p><a href="/#articles">返回文章列表</a>',404);
   }
   const section=/^\/(?:read\/(chatter|daily|moment)|explore\/(projects|friends))\/$/.exec(url.pathname);
   const feed=section?.[1];
   const daily=feed==='daily',moment=feed==='moment'||feed==='chatter';
-  if(url.pathname==='/archive/'&&url.searchParams.get('kind')==='chatter'){
-    const target=new URL(url);target.searchParams.set('kind','moment');
+  if(url.pathname==='/archive/'){
+    const target=new URL(url),kind=target.searchParams.get('kind');
+    const filtered=['q','tag','date'].some(key=>target.searchParams.get(key));
+    target.pathname=!filtered&&['moment','chatter'].includes(kind)?'/read/moment/':
+      !filtered&&kind==='daily'?'/read/daily/':'/';
+    for(const key of ['kind','view','sort'])target.searchParams.delete(key);
+    if(target.pathname==='/')target.hash='articles';
     return Response.redirect(target.href,302);
   }
   const memory=/^\/lab\/(?:(\d{4}-\d\d)\/)?$/.exec(url.pathname);
   const wall=url.pathname==='/explore/photowall/';
   const isAbout=url.pathname==='/about/';
-  const isArchive=url.pathname==='/archive/';
   try{
     const [file,posts,pictures]=await Promise.all([
       env.ASSETS.fetch(new Request(url.origin+(memory?'/lab/':moment?'/read/moment/':url.pathname),{method:request.method})),
-      wall?[]:livePosts(env.DB,null,memory?'lab':moment||isArchive&&!!url.searchParams.get('q'),moment?['chatter','moment']:daily?['daily','article']:section?.[2]),
-      isArchive||section||memory?[]:photos(env.DB,wall?'all':'summary')
+      wall?[]:livePosts(env.DB,null,memory?'lab':moment||url.pathname==='/'&&!!url.searchParams.get('q'),moment?['chatter','moment']:daily?['daily','article']:section?.[2]),
+      section||memory?[]:photos(env.DB,wall?'all':'summary')
     ]);
     if((!memory&&!daily&&!isAbout&&!posts.length&&!pictures.length)||!file.ok||request.method==='HEAD')return file;
     const html=await file.text();
@@ -195,8 +178,7 @@ export async function onlinePage(request,env,url){
     if(memory)return response(lab(html,writing.filter(p=>p.inLab!==false),memory[1]));
     const page=moments(photoSummary(html,pictures[0]),writing);
     if(isAbout)return response(about(page,writing));
-    if(isArchive)return response(archive(page,writing));
-    return response(writing.length?home(page,writing):page);
+    return response(writing.length?home(page,writing,url):page);
   }catch(err){console.warn('Using static index fallback',err.name)}
   return env.ASSETS.fetch(request);
 }
