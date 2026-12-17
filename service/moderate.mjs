@@ -78,7 +78,7 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <div class="site-grid"><div>
 <label>网站名称<input id="site-title" required maxlength="32"></label>
 <label>网站简介<textarea id="site-intro" maxlength="150" placeholder="显示在首页标题下方，最多 150 字"></textarea></label>
-<label>个性签名<textarea id="site-signature" maxlength="80" placeholder="显示在首页和关于页的作者名下，最多 80 字"></textarea></label></div>
+<label>个性签名<textarea id="site-signature" maxlength="80" placeholder="显示在首页作者名下，最多 80 字"></textarea></label></div>
 <div class="site-card"><small>实时预览</small>
 <div class="site-tab"><img id="sample-icon" hidden alt=""><span id="sample-tab"></span></div>
 <div><img id="sample-logo" hidden alt=""><span id="default-logo">✧ </span>DDDF152　<small>LOG.07</small></div>

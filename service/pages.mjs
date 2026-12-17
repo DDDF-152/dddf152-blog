@@ -90,28 +90,6 @@ function moments(html,posts){
     .replace(/(<a href="\/read\/moment\/">动态 )(\d+)/,(_,prefix,n)=>prefix+(Number(n)+notes.length))
     .replace(/<a class="sheet" href="\/read\/moment\/">.*?<\/a>/,()=>'<a class="sheet" href="/article/'+p.id+'/">'+cover(p,'')+'<div class="sheet-copy"><div class="sheet-info">03 // 动态</div><h2>'+esc(p.title)+'</h2><div class="note-preview"><span class="note-ts">'+date(p)+'</span><p>'+esc(p.summary.slice(0,52))+'</p></div></div></a>');
 }
-function about(html,posts){
-  // Keep exported entries (including chatter) alongside public D1 articles.
-  const days=new Map();
-  const result=html.replace(/<!--activity-->([\s\S]*?)<!--\/activity-->/,(_,local)=>{
-    const entries=Array.from(local.matchAll(/<a [^>]*><time>([\d.]+)<\/time>.*?<\/a>/gs),
-      ([row,day])=>({row,day}));
-    for(const post of posts){
-      const day=date(post);
-      entries.push({day,row:'<a href="/article/'+post.id+'/" class="line"><time>'+day+'</time>'+kinds[post.kind]+'　'+esc(post.title)+'</a>'});
-    }
-    for(const {day} of entries)days.set(day,(days.get(day)||0)+1);
-    return entries.sort((a,b)=>b.day.localeCompare(a.day)).map(e=>e.row).join('');
-  });
-  const now=Date.now()+28800000;
-  const cells=Array.from({length:182},(_,i)=>{
-    const day=new Date(now-(181-i)*86400000).toISOString().slice(0,10);
-    const n=days.get(day.replaceAll('-','.'))||0;
-    return '<i class="h'+Math.min(n,4)+'" title="'+day+' · '+n+' 条"></i>';
-  });
-  return result.replace(/<div class="heat">[\s\S]*?<\/div>/,()=>'<div class="heat">'+cells.join('')+'</div>')
-    .replace(/(<a href="\/#articles">文章 )(\d+)/,(_,label,n)=>label+(Number(n)+posts.filter(p=>p.kind==='article').length));
-}
 function home(html,writing,url){
   const posts=writing.filter(p=>p.kind==='article');
   const params=url.searchParams;
@@ -157,14 +135,13 @@ export async function onlinePage(request,env,url){
   }
   const memory=/^\/lab\/(?:(\d{4}-\d\d)\/)?$/.exec(url.pathname);
   const wall=url.pathname==='/explore/photowall/';
-  const isAbout=url.pathname==='/about/';
   try{
     const [file,posts,pictures]=await Promise.all([
       env.ASSETS.fetch(new Request(url.origin+(memory?'/lab/':moment?'/read/moment/':url.pathname),{method:request.method})),
       wall?[]:livePosts(env.DB,null,memory?'lab':moment||url.pathname==='/'&&!!url.searchParams.get('q'),moment?['chatter','moment']:daily?['daily','article']:section?.[2]),
       section||memory?[]:photos(env.DB,wall?'all':'summary')
     ]);
-    if((!memory&&!daily&&!isAbout&&!posts.length&&!pictures.length)||!file.ok||request.method==='HEAD')return file;
+    if((!memory&&!daily&&!posts.length&&!pictures.length)||!file.ok||request.method==='HEAD')return file;
     const html=await file.text();
     if(wall)return response(photoWall(html,pictures));
     if(daily)return response(await edition(html,posts,url,env.DB));
@@ -177,7 +154,6 @@ export async function onlinePage(request,env,url){
     const writing=posts.filter(p=>!p.link);
     if(memory)return response(lab(html,writing.filter(p=>p.inLab!==false),memory[1]));
     const page=moments(photoSummary(html,pictures[0]),writing);
-    if(isAbout)return response(about(page,writing));
     return response(writing.length?home(page,writing,url):page);
   }catch(err){console.warn('Using static index fallback',err.name)}
   return env.ASSETS.fetch(request);

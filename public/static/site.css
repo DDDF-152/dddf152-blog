@@ -471,11 +471,9 @@ html.page-pending::after{
 @keyframes page-progress{to{background-position:-200% 0}}
 
 .brand .site-logo{width:30px;height:30px;object-fit:contain}
-.profile .site-avatar{width:76px;height:76px;object-fit:cover;border-radius:50%}
 .site-signature,.site-intro{overflow-wrap:anywhere;white-space:pre-line;line-height:1.65}
-.profile .site-signature{margin:6px 0;font-size:15px;color:var(--muted)}
 .hero .archive-title.custom-title{white-space:normal;overflow-wrap:anywhere;line-height:1.14}
-.id-row:has(.site-signature)>div,.profile:has(.site-signature)>div{min-width:0}
+.id-row:has(.site-signature)>div{min-width:0}
 
 header .bar nav{white-space:nowrap;gap:clamp(14px,1.7vw,26px)}
 #articles{scroll-margin-top:90px}
@@ -486,9 +484,8 @@ header .bar nav{white-space:nowrap;gap:clamp(14px,1.7vw,26px)}
   #articles{scroll-margin-top:122px}
 }
 @media(max-width:540px){
-  header .bar nav{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:0;font-size:13px}
-  header .bar nav a{grid-column:span 2;text-align:center;padding:9px 0}
-  header .bar nav a:nth-of-type(6){grid-column:2/span 2;grid-row:2}
+  header .bar nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;font-size:14px}
+  header .bar nav a{text-align:center;padding:9px 0}
   header .bar nav a[aria-current]:after{bottom:2px;left:30%;width:40%}
   #articles{scroll-margin-top:150px}
 }

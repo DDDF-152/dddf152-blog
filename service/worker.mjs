@@ -29,6 +29,7 @@ async function limited(db,ip,type,now,secret){
 }
 async function handle(request,env){
   const url=new URL(request.url), path=url.pathname, db=env.DB;
+  if((path==='/about/'||path==='/about')&&['GET','HEAD'].includes(request.method))return Response.redirect(url.origin+'/',302);
   const isAdminPath=path==='/api/manage/'||path==='/api/ops'||path==='/api/moderate'||path.startsWith('/api/studio');
   if(!isAdminPath&&db){
     const gate=await allowWorkerRequest(env);
@@ -43,7 +44,7 @@ async function handle(request,env){
   }
   if(!path.startsWith('/api/')){
     if(!['GET','HEAD'].includes(request.method))return fail('不支持的请求。',405);
-    if(path==='/'||path==='/about/'||/^\/(read|lab|explore)\//.test(path)||path==='/archive/'||path.startsWith('/article/'))return onlinePage(request,env,url);
+    if(path==='/'||/^\/(read|lab|explore)\//.test(path)||path==='/archive/'||path.startsWith('/article/'))return onlinePage(request,env,url);
     return serveImage(request,env);
   }
   if(path==='/api/site'&&request.method==='GET')return siteSettings(env,false);

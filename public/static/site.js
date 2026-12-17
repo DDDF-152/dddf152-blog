@@ -305,7 +305,6 @@ if(document.querySelector('script[data-online]')){
     const mark=brand?.querySelector('svg');
     const portrait=find('.portrait');
     const original=portrait?.firstElementChild;
-    const profile=find('.profile');
     const heading=find('.archive-heading .archive-title');
     function after(node,text,cls){
       if(!node)return;
@@ -334,12 +333,7 @@ if(document.querySelector('script[data-online]')){
         after(heading.parentElement,site.intro,'site-intro');
       }
       if(portrait&&original)portrait.replaceChildren(site.avatar?picture(site.avatar,'site-avatar'):original);
-      if(profile){
-        profile.querySelector(':scope > .site-avatar')?.remove();
-        if(site.avatar)profile.prepend(picture(site.avatar,'site-avatar'));
-      }
       after(find('.id-name'),site.signature,'site-signature');
-      after(find('.profile > div > a[href="/about/"]'),site.signature,'site-signature');
     }
     function reload(){settings=null;refresh()}
     window.addEventListener('storage',e=>{if(e.key==='blog.site.version')reload()},{signal});
