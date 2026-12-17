@@ -8,11 +8,22 @@ const date=p=>new Date(Date.parse(p.published)+28800000).toISOString().slice(0,1
 const tags=p=>p.tags.map(t=>`<span class="tag-px">#${esc(t)}</span>`).join('');
 const cover=(p,cls)=>p.cover?`<img class="${cls}" src="${esc(p.cover)}" alt="" loading="lazy" decoding="async" fetchpriority="low">`:'';
 const serial=i=>String(i+1).padStart(3,'0');
-function reader(p){
+function reader(p,origin=''){
   const extra=p.tags.map(t=>`<a class="tag-px" href="/?tag=${encodeURIComponent(t)}#articles">#${esc(t)}</a>`).join('')+cover(p,'wide');
+  const desc=esc(p.summary||p.title);
+  const rawImg=p.cover||'/static/icon-512.png';
+  const img=esc(/^https?:\/\//i.test(rawImg)?rawImg:origin+rawImg);
+  const card=p.cover?'summary_large_image':'summary';
   const values={EXTRA:extra,BODY:p.body,TITLE:esc(p.title),CATEGORY:p.kind==='article'?names[p.category]:kinds[p.kind],DATE:date(p),
-    ID:p.id,CLASS:p.category,MINUTES:p.minutes};
-  return shell.replace(/@@([A-Z]+)@@/g,(_,k)=>values[k]??'');
+    ID:p.id,CLASS:p.category,MINUTES:p.minutes,SUMMARY:desc};
+  let html=shell.replace(/@@([A-Z]+)@@/g,(_,k)=>values[k]??'');
+  html=html
+    .replace(/(<meta property="og:image" content=")[^"]*(")/,`$1${img}$2`)
+    .replace(/(<meta name="twitter:card" content=")[^"]*(")/,`$1${card}$2`);
+  if(origin){
+    html=html.replace('</head>',`<meta property="og:url" content="${esc(origin+'/article/'+p.id+'/')}"></head>`);
+  }
+  return html;
 }
 function photoWall(html,items){
   const groups=new Map();
@@ -119,7 +130,7 @@ export async function onlinePage(request,env,url){
     const match=/^\/article\/([1-9]\d{12})\/?$/.exec(url.pathname);
     if(!match||!onlineId(Number(match[1])))return env.ASSETS.fetch(request);
     const [post]=await livePosts(env.DB,Number(match[1]),true);
-    return post?response(reader(post)):response('<meta charset="utf-8"><p>文章未公开或已移除。</p><a href="/#articles">返回文章列表</a>',404);
+    return post?response(reader(post,url.origin)):response('<meta charset="utf-8"><p>文章未公开或已移除。</p><a href="/#articles">返回文章列表</a>',404);
   }
   const section=/^\/(?:read\/(chatter|daily|moment)|explore\/(projects|friends))\/$/.exec(url.pathname);
   const feed=section?.[1];

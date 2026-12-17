@@ -81,7 +81,7 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <label>个性签名<textarea id="site-signature" maxlength="80" placeholder="显示在首页作者名下，最多 80 字"></textarea></label></div>
 <div class="site-card"><small>实时预览</small>
 <div class="site-tab"><img id="sample-icon" hidden alt=""><span id="sample-tab"></span></div>
-<div><img id="sample-logo" hidden alt=""><span id="default-logo">✧ </span>DDDF152　<small>LOG.07</small></div>
+<div><img id="sample-logo" hidden alt=""><span id="default-logo">✧ </span>DDDF152　<small>DF // 152</small></div>
 <strong id="sample-title"></strong><small>152 HZ</small><p id="sample-intro"></p>
 <div><img id="sample-avatar" hidden alt=""><span id="default-avatar">◎ </span>DDDF152</div>
 <p id="sample-signature"></p></div></div>
@@ -167,7 +167,7 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <section><b>KV · 文章缓存</b><strong id="cache"></strong><small>公开文章 · 15 分钟</small></section>
 <section><b>Queues · 通知</b><strong id="queue"></strong><small id="queued"></small></section>
 </div>
-<button id="sync">同步静态文章和图片</button><button id="refresh" class="secondary">刷新状态</button>
+<button id="sync">同步静态文章和图片</button><button id="refresh" class="secondary">刷新状态</button><button id="backup-json" class="secondary">导出全库备份 (JSON)</button><button id="backup-md" class="secondary">导出文章归档 (Markdown)</button>
 <small id="mode"></small><p id="op" role="status"></p>
 <section id="quota-box" class="quota-box" hidden>
 <div class="quota-head"><div><div class="label">03 / FREE-TIER GUARD</div><h2 style="margin:2px 0 0;font-size:19px">Cloudflare 免费额度监控与熔断</h2></div><span id="quota-status" class="quota-badge"></span></div>
@@ -286,6 +286,64 @@ byId('sync').onclick=()=>operate(async()=>{
     remaining=result.remaining;op.textContent='剩余 '+remaining+' 项';
   }
 });
+function downloadFile(name,content,mime){
+  const blob=new Blob([content],{type:mime});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+}
+async function runBackup(mode){
+  const btn=byId(mode==='json'?'backup-json':'backup-md');
+  btn.disabled=true;op.textContent='正在打包导出云端数据…';
+  try{
+    const data=await call('?export=backup',undefined,'/api/ops');
+    const stamp=new Date().toISOString().slice(0,10).replaceAll('-','');
+    if(mode==='json'){
+      downloadFile('dddf152-backup-'+stamp+'.json',JSON.stringify(data,null,2),'application/json;charset=utf-8');
+      op.textContent='已导出完整 JSON 备份（云端作品 '+data.counts.online_posts+' 篇、照片 '+data.counts.wall_photos+' 张、留言 '+data.counts.messages+' 条）。';
+    }else{
+      const chunks=['# DDDF152 文章与创作备份\\n\\n> 导出时间：'+data.exported_at+'\\n'];
+      for(const p of (data.online_posts||[])){
+        const d=p.draft&&typeof p.draft==='object'?p.draft:{};
+        const title=d.title||p.live?.title||'无题';
+        const tags=Array.isArray(p.live?.tags)?p.live.tags.join(', '):(d.tags||'');
+        chunks.push([
+          '---',
+          'id: '+p.id,
+          'title: '+JSON.stringify(title),
+          'kind: '+(d.kind||p.live?.kind||'article'),
+          'category: '+(d.category||p.live?.category||'essay'),
+          'status: '+(p.published?'published':'draft'),
+          'published: '+(p.published||''),
+          'updated: '+(p.updated||''),
+          'tags: '+JSON.stringify(tags),
+          '---','',
+          d.body||'',
+          ''
+        ].join('\\n'));
+      }
+      for(const p of (data.static_articles||[])){
+        chunks.push([
+          '---',
+          'id: '+p.id,
+          'title: '+JSON.stringify(p.title||'无题'),
+          'kind: '+(p.kind||'article'),
+          'status: static',
+          'published: '+(p.published||''),
+          'tags: '+JSON.stringify((p.tags||[]).join(', ')),
+          '---','',
+          p.body||'',
+          ''
+        ].join('\\n'));
+      }
+      downloadFile('dddf152-articles-'+stamp+'.md',chunks.join('\\n'),'text/markdown;charset=utf-8');
+      op.textContent='已导出 Markdown 归档（共 '+(data.counts.online_posts+data.counts.static_articles)+' 篇）。';
+    }
+  }catch(e){op.textContent=e.message}
+  finally{btn.disabled=false}
+}
+byId('backup-json').onclick=()=>runBackup('json');
+byId('backup-md').onclick=()=>runBackup('md');
 let msgSelected=new Set();
 function syncMsgBatch(){
   const boxes=[...list.querySelectorAll('.msg-pick')];

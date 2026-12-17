@@ -341,3 +341,407 @@ if(document.querySelector('script[data-online]')){
     refresh();
   });
 }
+
+/* ============================================================================
+   Terminal Command Palette (Ctrl+K / Cmd+K), Code Copy, Reading Font Size,
+   and Selection Excerpt Quote Card Generator (Graphic Realism Canvas)
+   ============================================================================ */
+(()=>{
+  let cachedArticles = null;
+  async function loadArticles(){
+    if(cachedArticles) return cachedArticles;
+    const map = new Map();
+    try{
+      const raw = document.getElementById('search-index')?.textContent;
+      if(raw){
+        const idx = JSON.parse(raw);
+        for(const [id, item] of Object.entries(idx)){
+          map.set(String(id), {title: item.title||'', url: '/article/'+id+'/', meta: (item.labels||[]).slice(0,2).map(t=>'#'+t).join(' ')});
+        }
+      }
+    }catch{}
+    document.querySelectorAll('.listing .row[href]').forEach(row=>{
+      const href = row.getAttribute('href')||'';
+      const title = row.querySelector('h3')?.textContent?.trim()||'';
+      const date = row.querySelector('time')?.textContent?.trim()||'';
+      if(href && title && !map.has(href)) map.set(href, {title, url: href, meta: date});
+    });
+    if(document.querySelector('script[data-online]')){
+      try{
+        const res = await fetch('/api/articles', {signal: AbortSignal.timeout(2500)});
+        if(res.ok){
+          const data = await res.json();
+          for(const p of (data.items||[])){
+            if(!p.id || !p.title) continue;
+            const url = '/article/'+p.id+'/';
+            const day = p.published ? String(p.published).slice(0,10).replaceAll('-','.') : '';
+            map.set(url, {title: p.title, url, meta: day || 'ARTICLE', search: [p.title, p.summary||'', ...(p.tags||[])].join(' ').toLowerCase()});
+          }
+        }
+      }catch{}
+    }
+    cachedArticles = [...map.values()].map(x=>({...x, search: (x.search || (x.title+' '+x.meta)).toLowerCase()}));
+    return cachedArticles;
+  }
+
+  function wrapLines(ctx, text, maxW){
+    const lines = [];
+    for(const para of String(text).split(/\n+/)){
+      const s = para.trim();
+      if(!s) continue;
+      let cur = '';
+      for(const ch of s){
+        const next = cur + ch;
+        if(cur && ctx.measureText(next).width > maxW){
+          lines.push(cur);
+          cur = ch.trim() ? ch : '';
+        }else{
+          cur = next;
+        }
+      }
+      if(cur) lines.push(cur);
+    }
+    return lines.length ? lines : [''];
+  }
+
+  function renderQuoteCard(canvas, quote, title, dateStr, theme){
+    const dark = theme === 'dark';
+    const W = 1080;
+    const padX = 88;
+    const ctx = canvas.getContext('2d');
+    ctx.font = '500 38px "IBM Plex Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+    const lines = wrapLines(ctx, quote, W - padX * 2 - 42).slice(0, 11);
+    const lineH = 62;
+    const H = Math.max(660, 320 + lines.length * lineH + 140);
+    canvas.width = W;
+    canvas.height = H;
+
+    const bg = dark ? '#050812' : '#f2f5fa';
+    const paper = dark ? '#091022' : '#ffffff';
+    const ink = dark ? '#ebf2ff' : '#070d1f';
+    const muted = dark ? '#8fa5cc' : '#445473';
+    const blue = dark ? '#2e68ff' : '#002fa7';
+    const lime = '#ccff00';
+    const grid = dark ? 'rgba(46,104,255,0.12)' : 'rgba(0,47,167,0.07)';
+    const border = dark ? '#233b70' : '#c3cfe4';
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = grid;
+    ctx.lineWidth = 1;
+    for(let x = 0; x <= W; x += 48){ ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for(let y = 0; y <= H; y += 48){ ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    // Outer Graphic Realism Card Frame with top-right chamfer
+    const m = 44, cut = 30;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(m, m);
+    ctx.lineTo(W - m - cut, m);
+    ctx.lineTo(W - m, m + cut);
+    ctx.lineTo(W - m, H - m);
+    ctx.lineTo(m, H - m);
+    ctx.closePath();
+    ctx.fillStyle = paper;
+    ctx.fill();
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Top signal strip
+    ctx.clip();
+    ctx.fillStyle = blue;
+    ctx.fillRect(m, m, (W - m * 2) * 0.76, 8);
+    ctx.fillStyle = lime;
+    ctx.fillRect(m + (W - m * 2) * 0.76, m, (W - m * 2) * 0.18, 8);
+    ctx.fillStyle = ink;
+    ctx.fillRect(m + (W - m * 2) * 0.94, m, (W - m * 2) * 0.06, 8);
+    ctx.restore();
+
+    // Header badge
+    ctx.fillStyle = blue;
+    ctx.fillRect(padX, 94, 152, 34);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 18px "Kode Mono","JetBrains Mono",Consolas,monospace';
+    ctx.fillText('DF // 152', padX + 18, 117);
+
+    ctx.fillStyle = muted;
+    ctx.font = '700 18px "Kode Mono","JetBrains Mono",Consolas,monospace';
+    ctx.fillText('EXCERPT ARCHIVE  ·  ' + (dateStr || new Date().toISOString().slice(0,10).replaceAll('-','.')), padX + 174, 117);
+
+    // Acid-lime vertical accent bar + quotation text
+    const textTop = 204;
+    ctx.fillStyle = lime;
+    ctx.fillRect(padX, textTop - 26, 7, Math.max(76, lines.length * lineH - 8));
+
+    ctx.fillStyle = ink;
+    ctx.font = '500 38px "IBM Plex Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+    lines.forEach((line, i) => {
+      ctx.fillText(line, padX + 34, textTop + 12 + i * lineH);
+    });
+
+    // Divider + Footer attribution
+    const footY = H - 122;
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(padX, footY - 30);
+    ctx.lineTo(W - padX, footY - 30);
+    ctx.stroke();
+
+    ctx.fillStyle = ink;
+    ctx.font = '700 24px "IBM Plex Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+    const cleanTitle = (title || 'DF_ARCHIVE').slice(0, 32);
+    ctx.fillText('—— 《' + cleanTitle + '》', padX, footY + 12);
+
+    ctx.fillStyle = muted;
+    ctx.font = '600 17px "Kode Mono","JetBrains Mono",Consolas,monospace';
+    const host = location.host || 'DDDF152';
+    ctx.fillText('DDDF152  /  ' + host, padX, footY + 46);
+
+    // Minimalist DF orbital colophon stamp on bottom-right
+    const sx = W - padX - 34, sy = footY + 20;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.strokeStyle = blue;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 28, 12, -0.42, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = lime;
+    ctx.beginPath();
+    ctx.arc(-18, -11, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = blue;
+    ctx.beginPath();
+    ctx.arc(20, 9, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = ink;
+    ctx.font = '700 18px "Kode Mono","JetBrains Mono",Consolas,monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('DF', 0, 6);
+    ctx.restore();
+  }
+
+  window.blogPage(signal=>{
+    // 1. Reading Font Size Cycle (persisted)
+    const panel = document.querySelector('article.panel');
+    const fontBtn = document.getElementById('font-cycle');
+    if(panel){
+      const modes = ['md', 'lg', 'sm'];
+      const labels = {sm: '字号 A-', md: '字号 A', lg: '字号 A+'};
+      const applyFont = m => {
+        panel.classList.remove('font-sm', 'font-lg');
+        if(m !== 'md') panel.classList.add('font-' + m);
+        if(fontBtn) fontBtn.textContent = labels[m] || '字号 A';
+        try{ localStorage.setItem('journal.font', m); }catch{}
+      };
+      let cur = 'md';
+      try{ const saved = localStorage.getItem('journal.font'); if(modes.includes(saved)) cur = saved; }catch{}
+      applyFont(cur);
+      if(fontBtn){
+        fontBtn.addEventListener('click', ()=>{
+          cur = modes[(modes.indexOf(cur) + 1) % modes.length];
+          applyFont(cur);
+        }, {signal});
+      }
+    }
+
+    // 2. One-click Code Block Copy Button
+    document.querySelectorAll('article .prose pre').forEach(pre=>{
+      if(pre.querySelector('.code-copy-btn')) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'code-copy-btn';
+      btn.textContent = 'COPY';
+      btn.setAttribute('aria-label', '复制代码');
+      btn.addEventListener('click', async ()=>{
+        const text = (pre.querySelector('code') || pre).textContent || '';
+        try{
+          await navigator.clipboard.writeText(text);
+        }catch{
+          const ta = document.createElement('textarea');
+          ta.value = text; ta.style.cssText = 'position:fixed;opacity:0';
+          document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+        }
+        btn.textContent = 'COPIED ✓';
+        btn.classList.add('is-copied');
+        setTimeout(()=>{ btn.textContent = 'COPY'; btn.classList.remove('is-copied'); }, 1600);
+      }, {signal});
+      pre.append(btn);
+    });
+
+    // 3. Selection Quote-Card Generator inside article .prose
+    const prose = document.querySelector('article .prose');
+    const qDialog = document.getElementById('quote-dialog');
+    const qCanvas = document.getElementById('quote-canvas');
+    if(prose && qDialog && qCanvas){
+      let pop = null;
+      let activeQuote = '';
+      let qTheme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+      const titleText = document.querySelector('article.panel h1')?.textContent?.trim() || document.title;
+      const dateText = document.querySelector('article.panel .meta time')?.textContent?.trim() || '';
+
+      const hidePop = () => { pop?.remove(); pop = null; };
+      signal.addEventListener('abort', hidePop, {once: true});
+
+      const showPop = (rect, text) => {
+        hidePop();
+        activeQuote = text;
+        pop = document.createElement('button');
+        pop.type = 'button';
+        pop.className = 'quote-pop';
+        pop.textContent = '「生成摘录卡」';
+        const left = Math.max(76, Math.min(innerWidth - 76, rect.left + rect.width / 2));
+        const top = Math.max(54, rect.top - 10);
+        pop.style.left = left + 'px';
+        pop.style.top = top + 'px';
+        pop.addEventListener('mousedown', e => e.preventDefault());
+        pop.addEventListener('click', () => {
+          hidePop();
+          qTheme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+          qDialog.querySelectorAll('[data-qtheme]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.qtheme === qTheme)));
+          renderQuoteCard(qCanvas, activeQuote, titleText, dateText, qTheme);
+          if(!qDialog.open) qDialog.showModal();
+        });
+        document.body.append(pop);
+      };
+
+      const checkSelection = () => {
+        const sel = window.getSelection();
+        if(!sel || sel.isCollapsed || !sel.rangeCount){ hidePop(); return; }
+        const text = sel.toString().trim().replace(/\s+/g, ' ');
+        if(text.length < 8 || text.length > 280){ hidePop(); return; }
+        const range = sel.getRangeAt(0);
+        if(!prose.contains(range.commonAncestorContainer)){ hidePop(); return; }
+        const rect = range.getBoundingClientRect();
+        if(!rect.width && !rect.height){ hidePop(); return; }
+        showPop(rect, text);
+      };
+
+      document.addEventListener('mouseup', () => setTimeout(checkSelection, 20), {signal});
+      document.addEventListener('keyup', () => setTimeout(checkSelection, 20), {signal});
+      document.addEventListener('scroll', hidePop, {passive: true, signal});
+
+      qDialog.querySelectorAll('[data-qtheme]').forEach(b => {
+        b.addEventListener('click', () => {
+          qTheme = b.dataset.qtheme;
+          qDialog.querySelectorAll('[data-qtheme]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+          renderQuoteCard(qCanvas, activeQuote, titleText, dateText, qTheme);
+        }, {signal});
+      });
+      qDialog.querySelector('.quote-close')?.addEventListener('click', () => qDialog.close(), {signal});
+      qDialog.addEventListener('click', e => { if(e.target === qDialog) qDialog.close(); }, {signal});
+
+      document.getElementById('quote-download')?.addEventListener('click', () => {
+        qCanvas.toBlob(blob => {
+          if(!blob) return;
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'df152-excerpt.png';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+        }, 'image/png');
+      }, {signal});
+
+      document.getElementById('quote-copy-text')?.addEventListener('click', async e => {
+        const btn = e.currentTarget;
+        const copyStr = `「${activeQuote}」\n——《${titleText}》 ${location.href.split('#')[0]}`;
+        try{ await navigator.clipboard.writeText(copyStr); btn.textContent = '已复制 ✓'; setTimeout(() => btn.textContent = '复制摘录文案', 1600); }
+        catch{ prompt('请复制摘录', copyStr); }
+      }, {signal});
+    }
+
+    // 4. Terminal Command Palette (Ctrl+K / Cmd+K)
+    const dlg = document.getElementById('cmd-palette');
+    const input = document.getElementById('cmd-input');
+    const ul = document.getElementById('cmd-list');
+    const openBtn = document.getElementById('cmd-open');
+    if(!dlg || !input || !ul) return;
+
+    const go = url => {
+      dlg.close();
+      if(url.startsWith('http') || url === '/rss.xml'){ window.open(url, '_blank', 'noopener'); return; }
+      location.assign(url);
+    };
+    const baseCommands = [
+      {title: '切换昼夜主题', meta: 'ACTION // THEME', search: '切换 昼夜 日间 夜间 暗黑 theme dark light', run: () => { dlg.close(); document.getElementById('theme')?.click(); }},
+      {title: '随机阅读一篇文章', meta: 'ACTION // RANDOM', search: '随机 阅读 漫游 random', run: () => { dlg.close(); window.blogRandom ? window.blogRandom() : location.assign('/random/'); }},
+      {title: '首页 · DF_ARCHIVE', meta: 'NAV // 00', search: '首页 主页 home index', run: () => go('/')},
+      {title: '动态 · 随手记录', meta: 'NAV // 01', search: '动态 说说 杂谈 moment chatter', run: () => go('/read/moment/')},
+      {title: '每日选刊', meta: 'NAV // 02', search: '每日 选刊 daily', run: () => go('/read/daily/')},
+      {title: '照片墙', meta: 'NAV // 03', search: '照片墙 摄影 图库 photowall photo', run: () => go('/explore/photowall/')},
+      {title: '项目清单', meta: 'NAV // 04', search: '项目 作品 projects', run: () => go('/explore/projects/')},
+      {title: '友链', meta: 'NAV // 05', search: '友链 朋友 friends', run: () => go('/explore/friends/')},
+      {title: '灵境 · 星图与记忆瓶', meta: 'NAV // 06', search: '灵境 星图 记忆瓶 lab', run: () => go('/lab/')},
+      {title: '留言板', meta: 'NAV // 07', search: '留言 评论 messages guestbook', run: () => go('/messages/')},
+      {title: '订阅 RSS 2.0', meta: 'FEED // XML', search: 'rss feed 订阅 xml atom', run: () => go('/rss.xml')},
+      {title: '回到页面顶部', meta: 'ACTION // TOP', search: '顶部 top scroll', run: () => { dlg.close(); scrollTo({top: 0, behavior: 'smooth'}); }},
+    ];
+
+    let items = [], active = 0;
+    const renderList = () => {
+      const q = input.value.trim().toLowerCase();
+      const filtered = q ? items.filter(x => x.search.includes(q)) : items.slice(0, 14);
+      active = Math.min(active, Math.max(0, filtered.length - 1));
+      ul.replaceChildren();
+      if(!filtered.length){
+        const empty = document.createElement('li');
+        empty.className = 'cmd-empty';
+        empty.textContent = '没有匹配的文章或指令';
+        ul.append(empty);
+        return;
+      }
+      filtered.slice(0, 18).forEach((item, idx) => {
+        const li = document.createElement('li');
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', String(idx === active));
+        const t = document.createElement('span');
+        t.className = 'cmd-title';
+        t.textContent = item.title;
+        const m = document.createElement('span');
+        m.className = 'cmd-sub';
+        m.textContent = item.meta;
+        li.append(t, m);
+        li.addEventListener('mouseenter', () => {
+          active = idx;
+          ul.querySelectorAll('li[role=option]').forEach((el, i) => el.setAttribute('aria-selected', String(i === active)));
+        });
+        li.addEventListener('click', () => item.run());
+        ul.append(li);
+      });
+    };
+
+    const openPalette = async () => {
+      if(dlg.open){ dlg.close(); return; }
+      input.value = '';
+      active = 0;
+      items = [...baseCommands];
+      renderList();
+      dlg.showModal();
+      input.focus();
+      const arts = await loadArticles();
+      if(signal.aborted) return;
+      const artCmds = arts.map(a => ({title: a.title, meta: 'POST // ' + (a.meta || 'READ'), search: a.search, run: () => go(a.url)}));
+      items = [...artCmds, ...baseCommands];
+      renderList();
+    };
+
+    openBtn?.addEventListener('click', openPalette, {signal});
+    input.addEventListener('input', () => { active = 0; renderList(); }, {signal});
+    input.addEventListener('keydown', e => {
+      const opts = ul.querySelectorAll('li[role=option]');
+      if(!opts.length) return;
+      if(e.key === 'ArrowDown'){ e.preventDefault(); active = (active + 1) % opts.length; renderList(); opts[active]?.scrollIntoView({block: 'nearest'}); }
+      else if(e.key === 'ArrowUp'){ e.preventDefault(); active = (active - 1 + opts.length) % opts.length; renderList(); opts[active]?.scrollIntoView({block: 'nearest'}); }
+      else if(e.key === 'Enter'){ e.preventDefault(); opts[active]?.click(); }
+    }, {signal});
+    dlg.addEventListener('click', e => { if(e.target === dlg) dlg.close(); }, {signal});
+    document.addEventListener('keydown', e => {
+      if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){
+        e.preventDefault();
+        openPalette();
+      }
+    }, {signal});
+  });
+})();

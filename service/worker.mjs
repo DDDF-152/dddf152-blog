@@ -3,7 +3,8 @@ import topics from './topics.mjs';
 import {adminPage} from './moderate.mjs';
 import {siteSettings,editionStudio,labMonth,photoStudio,studio,uploadImage,uploadedImage,combinedArticles,hasLive} from './writer.mjs';
 import {onlinePage} from './pages.mjs';
-import {sync,articles,serveImage,flush,deliver,dashboard,userStatement} from './platform.mjs';
+import {sync,articles,serveImage,flush,deliver,dashboard,userStatement,exportBackup} from './platform.mjs';
+import {rssFeed,sitemapXml} from './feeds.mjs';
 import {allowWorkerRequest,setManualTrip,reconcileR2,isManualTripped} from './quota.mjs';
 
 const allowed = new Set(topics);
@@ -44,6 +45,8 @@ async function handle(request,env){
   }
   if(!path.startsWith('/api/')){
     if(!['GET','HEAD'].includes(request.method))return fail('不支持的请求。',405);
+    if(path==='/rss.xml'||path==='/feed.xml')return rssFeed(request,env,url);
+    if(path==='/sitemap.xml')return sitemapXml(request,env,url);
     if(path==='/'||/^\/(read|lab|explore)\//.test(path)||path==='/archive/'||path.startsWith('/article/'))return onlinePage(request,env,url);
     return serveImage(request,env);
   }
@@ -100,7 +103,10 @@ async function handle(request,env){
   const before=Number(url.searchParams.get('before'))||Number.MAX_SAFE_INTEGER;
   if(!Number.isSafeInteger(before)||before<1)return fail('翻页参数有误。');
   if(path==='/api/ops'){
-    if(!post)return send(await dashboard(env));
+    if(!post){
+      if(url.searchParams.get('export')==='backup')return send(await exportBackup(env));
+      return send(await dashboard(env));
+    }
     if(data.action==='sync'){
       const progress=await sync(env,true);
       await flush(env);

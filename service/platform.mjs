@@ -139,3 +139,66 @@ export async function dashboard(env){
     kv:!!env.CACHE,r2:!!env.IMAGES,queue:!!env.NOTIFICATIONS,local:env.LOCAL_PREVIEW===true,
     quota,people:people.results,inbox:inbox.results,posts:posts.results};
 }
+
+async function safeAll(db,sql,...args){
+  try{
+    const stmt=db.prepare(sql);
+    return (await (args.length?stmt.bind(...args):stmt).all()).results||[];
+  }catch(e){
+    if(/no such table/i.test(e.message))return [];
+    throw e;
+  }
+}
+
+export async function exportBackup(env){
+  const db=env.DB;
+  const [onlineRows,staticRows,photoRows,editionRows,profileRows,msgRows,reactionRows,musicRows]=await Promise.all([
+    safeAll(db,'SELECT id,version,updated,draft,published,live,live_version FROM online_posts ORDER BY id DESC'),
+    safeAll(db,'SELECT id,revision,title,kind,summary,body,published,tags FROM articles WHERE revision=? ORDER BY published DESC,id DESC',revision),
+    safeAll(db,'SELECT id,url,title,album,description FROM wall_photos ORDER BY id DESC'),
+    safeAll(db,'SELECT day,post_id FROM edition_picks ORDER BY day DESC'),
+    safeAll(db,'SELECT version,config FROM site_profile WHERE id=1'),
+    safeAll(db,'SELECT id,topic,nickname,body,created,state,reply FROM messages ORDER BY id DESC'),
+    safeAll(db,'SELECT topic,COUNT(*) AS likes FROM reactions GROUP BY topic ORDER BY topic'),
+    safeAll(db,'SELECT rev,slot,data FROM music_library ORDER BY rev DESC'),
+  ]);
+  const online_posts=onlineRows.map(r=>{
+    let draft=null,live=null;
+    try{draft=JSON.parse(r.draft)}catch{draft=r.draft}
+    try{live=r.live?JSON.parse(r.live):null}catch{live=r.live}
+    return {id:r.id+1000000000000,raw_id:r.id,version:r.version,live_version:r.live_version,
+      updated:r.updated,published:r.published,draft,live};
+  });
+  const static_articles=staticRows.map(r=>{
+    let tags=[];try{tags=JSON.parse(r.tags||'[]')}catch{}
+    return {...r,tags};
+  });
+  let site_profile=null;
+  if(profileRows[0]){
+    try{site_profile={version:profileRows[0].version,...JSON.parse(profileRows[0].config)}}
+    catch{site_profile=profileRows[0]}
+  }
+  const music_tracks=musicRows.filter(r=>r.slot.startsWith('track:u:')).map(r=>{
+    try{return {slot:r.slot,...JSON.parse(r.data)}}catch{return r}
+  });
+  return {
+    schema_version:2,
+    exported_at:new Date().toISOString(),
+    author:catalog.author||'DDDF152',
+    site_profile,
+    counts:{
+      online_posts:online_posts.length,
+      static_articles:static_articles.length,
+      wall_photos:photoRows.length,
+      messages:msgRows.length,
+      music_tracks:music_tracks.length,
+    },
+    online_posts,
+    static_articles,
+    wall_photos:photoRows,
+    edition_picks:editionRows,
+    messages:msgRows,
+    reactions:reactionRows,
+    music_tracks,
+  };
+}
