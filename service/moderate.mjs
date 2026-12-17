@@ -64,19 +64,14 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 .site-card img{vertical-align:middle;object-fit:contain;width:30px;height:30px;margin-right:8px}
 #sample-icon{width:16px;height:16px}#sample-avatar{width:46px;height:46px;object-fit:cover;border-radius:50%}
 @media(max-width:690px){.site-files,.site-grid{grid-template-columns:minmax(0,1fr)}}
-</style><link rel="stylesheet" href="/static/desk.css"><link rel="stylesheet" href="/static/control.css?v=1">
+</style><link rel="stylesheet" href="/static/desk.css">
 <div class="label">DDDF152　 /　 JOURNAL</div>
 <h1>写作与站点管理</h1>
 <form id="auth"><input type="password" placeholder="管理口令" aria-label="管理口令" required autocomplete="off">
 <select aria-label="审核状态"><option value="pending">待审核</option><option value="visible">已公开</option><option value="hidden">已隐藏</option></select>
-<input type="text" inputmode="numeric" id="otp" hidden maxlength="6" placeholder="六位动态验证码" aria-label="动态验证码" autocomplete="one-time-code"><button>进入后台</button><button type="button" id="logout" class="secondary">退出</button></form>
+<button>进入后台</button><button type="button" id="logout" class="secondary">退出</button></form>
 <small>口令只在此页面使用。公开后的回复会随评论一起显示。</small>
 <div id="panel" hidden>
-<nav id="control-nav"><b>DF / CONTROL</b>
-<a href="#insights">概览与统计</a><a href="#studio">写作与稿件</a><a href="#site-settings">站点与布局</a><a href="#photos">照片墙</a><a href="#media-library">图片资源</a><a href="#edition">每日选刊</a><a href="#moderation">互动审核</a><a href="#vault">备份与文集</a><a href="#quota-box">用量</a></nav>
-<details id="insights"><summary>创作概览　/　访问分析与私信</summary><div id="dashboard-data"></div></details>
-<details id="vault"><summary>数据备份　/　恢复草稿与年度文集</summary><div id="vault-body"></div></details>
-<details id="media-library"><summary>图片资源　/　使用位置与回收站</summary><div id="media-body"></div></details>
 <details id="site-settings">
 <summary>站点设置　/　图标、头像与个性签名</summary>
 <form id="site-form"><fieldset disabled>
@@ -92,19 +87,18 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <p id="sample-signature"></p></div></div>
 <small>支持 PNG、JPG、WebP、GIF、ICO 和 AVIF，每张最多 20 MB。大图会自动缩小，网页图标转为 PNG，缩小或转换格式时仅保留静态画面。</small>
 <div class="site-files"><div><label>网页图标<input id="site-icon" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.ico,.avif"></label><button type="button" class="secondary" id="clear-icon">恢复默认</button></div><div><label>左上角 Logo<input id="site-logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.ico,.avif"></label><button type="button" class="secondary" id="clear-logo">恢复默认</button></div><div><label>个人头像<input id="site-avatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.ico,.avif"></label><button type="button" class="secondary" id="clear-avatar">恢复默认</button></div></div>
-<div id="layout-panel"></div><button>保存站点设置</button><button type="button" class="secondary" id="site-reset">撤销修改</button>
+<button>保存站点设置</button><button type="button" class="secondary" id="site-reset">撤销修改</button>
 </fieldset></form>
 <p role="status" id="site-status"></p><button type="button" id="site-retry" hidden>重新加载</button>
 </details>
 <details id="photos">
 <summary>＋ 上传照片　/　批量上传与管理</summary>
 <form id="photo-form">
-<small>支持多选。JPG、PNG、WebP 最高 20 MB，发布前会重编码去除原始元数据并缩小至最长边 2400 像素。GIF 限 5 MB，原样上传。地点等选填信息会公开。</small><br>
+<small>可多选，单张最大 5 MB，支持 JPG、PNG、GIF、WebP。发布后所有人都能查看原图，请留意定位等隐私信息。</small><br>
 <input id="photo-file" multiple type="file" required accept="image/jpeg,image/png,image/gif,image/webp" aria-label="选择照片"><br>
 <ul id="photo-queue"></ul><img id="photo-preview" hidden alt="照片预览"><br>
 <input id="photo-title" maxlength="100" placeholder="照片标题" aria-label="照片标题" required>
 <input id="photo-album" maxlength="40" placeholder="统一分组（选填）" aria-label="照片分组">
-<div class="control-fields"><label>拍摄时间<input type="date" id="photo-taken"></label><label>地点<input maxlength="70" id="photo-place"></label><label>设备<input maxlength="70" id="photo-camera"></label><label><input type="checkbox" id="photo-download"> 显示下载入口</label></div>
 <textarea id="photo-description" maxlength="300" placeholder="统一照片说明（选填）" aria-label="照片说明"></textarea>
 <button id="photo-submit">发布到照片墙</button> <a href="/explore/photowall/" target="_blank" rel="noopener">查看照片墙 ↗</a>
 </form>
@@ -119,8 +113,7 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <button type="button" id="edition-refresh" class="secondary">刷新</button>
 <p id="edition-current"></p>
 <label>已发布文章<select id="edition-post" required disabled></select></label>
-<label>本期封面（选填）<input id="edition-art" type="file" accept="image/jpeg,image/png,image/gif,image/webp"></label><label><input id="edition-clear" type="checkbox"> 恢复文章封面</label><small id="edition-info"></small>
-<textarea id="edition-note" maxlength="600" placeholder="编者按 · 为什么推荐这篇文章？"></textarea><button id="edition-save" disabled>保存选刊</button>
+<button id="edition-save" disabled>保存选刊</button>
 <button type="button" id="edition-auto" class="secondary" disabled>恢复自动轮选</button>
 <a id="edition-view" target="_blank" rel="noopener" hidden>查看当期 ↗</a>
 <p id="edition-status" role="status"></p>
@@ -135,7 +128,7 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <button data-create="moment">＋ 发动态</button>
 <button data-create="projects">＋ 项目</button><button data-create="friends">＋ 友链</button>
 <a href="/lab/" target="_blank" rel="noopener">灵境 ↗</a><a href="#moderation">留言审核 ↓</a></div>
-<small>按主题分类，原有文章的分类可以继续使用。动态适合随手记录。每日选刊自动轮选公开文章，可在上方「每日选刊」中指定文章。</small><br>
+<small>文章可分为长文、读书、随笔。动态适合随手记录。每日选刊自动轮选公开文章，可在上方「每日选刊」中指定文章。</small><br>
 <select id="kind-filter" aria-label="按栏目筛选"><option value="">所有栏目</option></select><small id="writing-total"></small><div class="filters"><button data-scope="all" aria-pressed="true">全部</button><button data-scope="draft">草稿</button><button data-scope="live">已发布</button></div>
 <div class="batch-bar" id="post-batch" hidden>
 <label class="batch-check"><input type="checkbox" id="post-select-all">全选当前</label>
@@ -151,26 +144,18 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <label id="issue-field" hidden>往期选刊日期 <input type="date" id="issue"></label>
 <input id="external-link" type="url" aria-label="站点网址" placeholder="完整网址 https://…" hidden>
 <input id="headline" autocomplete="off" aria-label="文章标题" maxlength="120" placeholder="写下标题">
-<div class="meta-row"><select id="genre" aria-label="分类"><option value="essay">长文</option><option value="book">读书</option><option value="life">随笔</option><option value="literature">文学</option><option value="thought">哲思</option><option value="cinema">映像</option><option value="people">人物</option></select>
-<datalist id="tag-options"></datalist><input list="tag-options" id="keywords" autocomplete="off" placeholder="标签，用空格或逗号分隔" aria-label="标签" maxlength="180">
+<div class="meta-row"><select id="genre" aria-label="分类"><option value="essay">长文</option><option value="book">读书</option><option value="life">随笔</option></select>
+<input id="keywords" autocomplete="off" placeholder="标签，用空格或逗号分隔" aria-label="标签" maxlength="180">
 <button id="cover-pick" class="secondary">上传封面</button></div>
 <div id="cover-row" hidden><img id="cover-view" alt="封面预览"><button id="clear-cover" class="subtle">移除封面</button></div>
-<input id="subtitle" maxlength="120" aria-label="副标题" placeholder="副标题 / 项目版本 / 友链推荐语">
-<details id="post-extra"><summary>专题、关联、思想切片与修订</summary>
-<div class="control-fields"><label>专题名<input id="series" maxlength="60"></label><label>篇章顺序<input id="position" type="number" min="1" max="9999"></label>
-<label>关联文章（标题或编号，逗号分隔）<input id="related" maxlength="240"></label>
-<label>动态心情<input id="mood" maxlength="60"></label><label>项目状态或友链作者<input id="stage" maxlength="60"></label>
-<label>公开修订说明<input id="changeNote" maxlength="160"></label>
-<label><input type="checkbox" id="pin"> 首页优先推荐 / 置顶动态</label></div>
-<textarea id="fragment" maxlength="350" placeholder="思想切片 · 由你选取，随文章公开"></textarea></details>
 <input id="abstract" aria-label="摘要" autocomplete="off" maxlength="180" placeholder="摘要（留空则自动摘取正文）">
 <div class="toolbar"><button data-insert="heading">小标题</button><button data-insert="bold"><b>加粗</b></button><button data-insert="quote">引用</button><button data-insert="list">列表</button><button data-insert="link">链接</button>
-<button id="visual-text">可视化撰写</button><button id="insert-note">脚注</button><button id="insert-table">表格</button><button id="insert-rule">分隔线</button><button id="find-text">替换</button><button id="split-live">双栏预览</button><button id="fullscreen-write">全屏写作</button><button id="image-pick">＋ 插图</button><button id="preview-toggle" aria-pressed="false">预览</button></div>
+<button id="image-pick">＋ 插图</button><button id="preview-toggle" aria-pressed="false">预览</button></div>
 <input type="file" id="picture" hidden accept="image/jpeg,image/png,image/gif,image/webp">
-<div id="editor-grid"><textarea id="markdown" autocomplete="off" placeholder="从这里开始写作… 支持 Markdown 和粘贴图片。" aria-label="Markdown 正文" maxlength="60000"></textarea>
-<div id="proof" hidden></div></div>
-<div class="studio-top"><small id="count"></small><small>图片 ≤ 5 MB · 自动保存不会公开</small></div>
-<details id="schedule-box"><summary>定时发布 / 时间胶囊 / 历史版本</summary><label>按本机时区选择<input id="release-at" type="datetime-local"></label><button id="schedule-save">保存定时稿</button><button id="history-open" class="secondary">历史版本</button><small>每 15 分钟检查一次。再次手动保存普通草稿会取消定时。</small><div id="versions"></div></details><div class="paper-actions"><button id="publish">公开发布</button><button id="save" class="secondary">保存草稿</button>
+<textarea id="markdown" autocomplete="off" placeholder="从这里开始写作… 支持 Markdown 和粘贴图片。" aria-label="Markdown 正文" maxlength="60000"></textarea>
+<div id="proof" hidden></div>
+<div class="studio-top"><small id="count"></small><small>图片 ≤ 5 MB · 请手动保存草稿</small></div>
+<div class="paper-actions"><button id="publish">公开发布</button><button id="save" class="secondary">保存草稿</button>
 <a id="visit" target="_blank" rel="noopener" hidden>查看原文 ↗</a><button id="withdraw" class="subtle">撤回</button><button id="remove" class="subtle">删除</button></div>
 </section>
 <p id="writing-note" role="status"></p>
@@ -206,12 +191,11 @@ const auth=document.querySelector('form'),key=auth.querySelector('input'),state=
 const list=document.querySelector('main'),note=document.querySelector('#notice'),next=document.querySelector('#next');
 const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n};
 const byId=id=>document.getElementById(id);
-let grant='';
 const panel=byId('panel'),op=byId('op');
 let session=0;
 async function call(path,body,endpoint='/api/moderate'){
   const started=session;
-  const headers={'Authorization':'Bearer '+key.value.trim(),'X-Grant':grant};
+  const headers={'Authorization':'Bearer '+key.value.trim()};
   if(body)headers['Content-Type']='application/json';
   const res=await fetch(endpoint+path,{method:body?'POST':'GET',headers,body:JSON.stringify(body)});
   const result=await res.json();
@@ -401,7 +385,6 @@ async function show(before=''){
       head.append(pick,el('small',topicName(item.topic)+' · '+new Date(item.created*1000).toLocaleString()));
       reply.value=item.reply;reply.placeholder='回复（可选）';reply.maxLength=1500;
       card.append(head,el('h3',item.nickname),el('p',item.body),reply);
-      if(item.website||item.avatar||item.parent)card.append(el('small',[item.parent?'回复 #'+item.parent:'',item.website,item.avatar].filter(Boolean).join(' · ')));
       for(const [label,target] of [['公开并保存回复','visible'],['隐藏','hidden']]){
         const btn=el('button',label);
         btn.onclick=async()=>{
@@ -450,25 +433,7 @@ const photoDesk=(()=>{
         try{await api({action:'remove',id:item.id});msg.textContent='已撤下。';await load()}
         catch(err){if(started===session)msg.textContent=err.message;btn.disabled=false}
       };
-      const edit=el('details',''),save=el('button','保存资料');
-      edit.append(el('summary','编辑资料'));
-      const inputs={};
-      for(const [k,label,max] of [['title','标题',100],['album','相册',40],['description','说明',300],['taken','拍摄日期',10],['place','地点',70],['camera','设备',70],['download','显示下载',0]]){
-        const line=el('label',label),input=inputs[k]=el('input','');
-        if(k==='taken')input.type='date';
-        if(k==='download'){input.type='checkbox';input.checked=!!item.download}
-        else{input.maxLength=max;input.value=item[k]||''}
-        line.append(input);edit.append(line);
-      }
-      save.onclick=async()=>{
-        save.disabled=true;
-        try{
-          const values=Object.fromEntries(Object.entries(inputs).map(([k,n])=>[k,n.type==='checkbox'?n.checked:n.value]));
-          await api({action:'publish',url:item.url,...values});await load()
-        }catch(e){msg.textContent=e.message}finally{save.disabled=false}
-      };
-      edit.append(save);
-      li.append(img,el('span',item.title+(item.album?' · '+item.album:'')),edit,btn);
+      li.append(img,el('span',item.title+(item.album?' · '+item.album:'')),btn);
     });
   }
   byId('photos').ontoggle=e=>{
@@ -507,17 +472,15 @@ const photoDesk=(()=>{
         status.textContent=f.name+' · 上传中…';
         try{
           if(!input.value.trim())throw Error('请填写标题。');
-          if(f.size>20971520)throw Error('图片超过 20 MB。');
+          if(f.size>5242880)throw Error('超过 5 MB，请压缩后重新选择。');
           if(!row.url){
-            const clean=await control.photo(f);
-            if(started!==session)return;
-            const r=await fetch('/api/studio/image',{method:'POST',headers:{Authorization:'Bearer '+key.value.trim(),'X-Grant':grant,'Content-Type':clean.type},body:clean});
+            const r=await fetch('/api/studio/image',{method:'POST',headers:{Authorization:'Bearer '+key.value.trim(),'Content-Type':f.type},body:f});
             const result=await r.json();
             if(started!==session)return;
             if(!r.ok)throw Error(result.error);
             row.url=result.url;
           }
-          await api({action:'publish',url:row.url,title:input.value.trim(),album,description,taken:byId('photo-taken').value,place:byId('photo-place').value,camera:byId('photo-camera').value,download:byId('photo-download').checked});
+          await api({action:'publish',url:row.url,title:input.value.trim(),album,description});
           row.done=true;status.textContent=f.name+' · 已发布';
         }catch(err){row.error=err.message;status.textContent=f.name+' · '+err.message}
       }
@@ -590,7 +553,6 @@ const siteDesk=(()=>{
     delete pending[k];
   }
   function restore(){
-    window.dfControl?.restore(saved?.layout||{});
     for(const k of slots){clear(k);input(k).value=''}
     for(const k of names)input(k).value=saved?.[k]||'';
     status.textContent='';
@@ -622,7 +584,7 @@ const siteDesk=(()=>{
       let body;
       if(save){
         for(const k of slots)if(pending[k]?.error)throw Error(pending[k].error);
-        body={version:saved.version,layout:await control.layout()};if(started!==session)return;
+        body={version:saved.version};
         for(const k of names)body[k]=input(k).value;
         for(const k of slots){
           const item=pending[k];
@@ -630,7 +592,7 @@ const siteDesk=(()=>{
             status.textContent='正在处理'+labels[k]+'…';
             const file=await prepare(k,item);
             if(started!==session)return;
-            const res=await fetch('/api/studio/image',{method:'POST',headers:{Authorization:'Bearer '+key.value.trim(),'X-Grant':grant,'Content-Type':file.type},body:file});
+            const res=await fetch('/api/studio/image',{method:'POST',headers:{Authorization:'Bearer '+key.value.trim(),'Content-Type':file.type},body:file});
             const result=await res.json().catch(()=>null);
             if(started!==session)return;
             if(!res.ok||!result?.url)throw Error(labels[k]+'上传失败，'+(result?.error||'请重试（HTTP '+res.status+'）。'));
@@ -662,33 +624,27 @@ const editionDesk=(()=>{
   const select=byId('edition-post'),save=byId('edition-save'),auto=byId('edition-auto');
   const current=byId('edition-current'),status=byId('edition-status'),view=byId('edition-view');
   const today=()=>new Date(Date.now()+28800000).toISOString().slice(0,10);
-  const types={essay:'长文',life:'随笔',literature:'文学',thought:'哲思',cinema:'映像',people:'人物',book:'读书'};
-  let sequence=0,art='';
+  const types={essay:'长文',life:'随笔',book:'读书'};
+  let sequence=0;
   function lock(busy){
-    day.disabled=byId('edition-today').disabled=byId('edition-refresh').disabled=byId('edition-art').disabled=byId('edition-clear').disabled=byId('edition-note').disabled=busy;
+    day.disabled=byId('edition-today').disabled=byId('edition-refresh').disabled=busy;
   }
   function reset(){
-    sequence++;box.open=false;day.value=today();byId('edition-note').value='';art=byId('edition-art').value=byId('edition-info').textContent='';byId('edition-clear').checked=false;lock(false);
+    sequence++;box.open=false;day.value=today();lock(false);
     select.replaceChildren();select.disabled=save.disabled=auto.disabled=view.hidden=true;
     current.replaceChildren();status.textContent='';
   }
   async function refresh(action){
     const date=day.value,request=++sequence;
-    const body=action?{action,day:date,id:Number(select.value),note:byId('edition-note').value}:undefined;
+    const body=action?{action,day:date,id:Number(select.value)}:undefined;
     select.disabled=save.disabled=auto.disabled=view.hidden=true;
     current.replaceChildren();select.replaceChildren();
     if(!date){status.textContent='请选择日期。';return}
     lock(!!action);status.textContent=action?'正在保存…':'正在读取选刊…';
     try{
-      if(action==='pick'){
-        const image=byId('edition-art').files[0]
-        body.art=byId('edition-clear').checked?'':image?await control.upload(image):art
-        if(request!==sequence)return
-      }
       const result=await call('?date='+encodeURIComponent(date),body,'/api/studio/edition');
       if(sequence!==request)return;
-      const {manual,pick,items}=result;byId('edition-note').value=result.note||'';
-      art=result.art||'';byId('edition-art').value='';byId('edition-clear').checked=false;byId('edition-info').textContent=art?'已单独设置封面':'';
+      const {manual,pick,items}=result;
       current.append(el('strong',manual?'作者选荐　':'自动轮选　'));
       if(pick){
         const link=el('a',pick.title);link.href='/article/'+pick.id+'/';link.target='_blank';link.rel='noopener';
@@ -713,31 +669,15 @@ const editionDesk=(()=>{
   return {reset};
 })();
 auth.onsubmit=async e=>{
-  e.preventDefault();if(!desk.leave())return;session++;control.reset();siteDesk.reset();editionDesk.reset();photoDesk.reset();desk.reset();panel.hidden=true;list.replaceChildren();op.textContent='';
-  grant='';
-  const login=session;
-  try{
-    if(byId('otp').value){
-      const r=await fetch('/api/ops?unlock=1',{headers:{Authorization:'Bearer '+key.value.trim(),'X-OTP':byId('otp').value}});
-      const result=await r.json();
-      if(login!==session)return;
-      byId('otp').value='';
-      if(!r.ok)throw Error(result.error);
-      grant=result.token;
-    }
-    await overview();await Promise.all([desk.load(),show()])
-  }catch(error){
-    if(login!==session)return;
-    if(error.message.includes('动态验证码')){byId('otp').hidden=false;byId('otp').focus()}
-    note.textContent=error.message
-  }
+  e.preventDefault();if(!desk.leave())return;session++;siteDesk.reset();editionDesk.reset();photoDesk.reset();desk.reset();panel.hidden=true;list.replaceChildren();op.textContent='';
+  try{await overview();await Promise.all([desk.load(),show()])}catch(error){note.textContent=error.message}
 };
 state.onchange=()=>{if(key.value)show()};
 document.querySelector('#logout').onclick=()=>{
   if(!desk.leave())return;
   desk.reset();
-  control.reset();siteDesk.reset();editionDesk.reset();photoDesk.reset();session++;key.value='';grant='';byId('otp').value='';panel.hidden=true;list.replaceChildren();next.hidden=true;
+  siteDesk.reset();editionDesk.reset();photoDesk.reset();session++;key.value='';panel.hidden=true;list.replaceChildren();next.hidden=true;
   for(const id of ['inbox','people','posts'])byId(id).replaceChildren();
   note.textContent='已退出。';
 };
-</script><script src="/static/control.js?v=1"></script><script src="/static/desk.js?v=folio1"></script></html>`;
+</script><script src="/static/desk.js?v=edition1"></script></html>`;

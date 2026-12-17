@@ -296,6 +296,16 @@ export async function studio(env,url,post,data){
       draft=json_remove(draft,'$.releaseAt'), updated=?, version=version+1 WHERE id=? AND version=? RETURNING *`).bind(now,id-OFFSET,version).first();
     return row?json(unpack(row)):conflict();
   }
+  // Older editors omit metadata. Keep it intact when saving the same revision.
+  if(id && !Object.hasOwn(data,'subtitle')){
+    const prior=await db.prepare('SELECT draft FROM online_posts WHERE id=? AND version=?').bind(id-OFFSET,version).first();
+    if(!prior)return conflict();
+    const saved=JSON.parse(prior.draft);
+    for(const k of ['subtitle','series','fragment','mood','stage','related','changeNote','position','pin']){
+      if(!Object.hasOwn(data,k))data[k]=saved[k];
+    }
+    if(action==='draft' && saved.releaseAt)return error('定时稿件仍在等待发布，旧版编辑器无法修改定时计划。');
+  }
   const draft=fields(data);
   if(!draft)return error('请检查标题、正文、日期和封面。项目及友链需填写完整的 http 或 https 地址。');
   if(!draft.title&&!draft.body.trim())return error('请填写标题或正文。');
