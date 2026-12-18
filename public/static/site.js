@@ -321,7 +321,8 @@ if(document.querySelector('script[data-online]')){
       });
       let site;
       try{site=await request}catch{if(settings===request)settings=null;return}
-      if(signal.aborted||settings!==request||!site.version)return;
+      if(signal.aborted||settings!==request)return;
+      if(!site.version){window.dispatchEvent(new CustomEvent('df-profile',{detail:site}));return}
       updateIcons(site.icon);
       if(mark){
         mark.style.display=site.logo?'none':'';
@@ -336,6 +337,7 @@ if(document.querySelector('script[data-online]')){
       }
       if(portrait&&original)portrait.replaceChildren(site.avatar?picture(site.avatar,'site-avatar'):original);
       after(find('.id-name'),site.signature,'site-signature');
+      window.dispatchEvent(new CustomEvent('df-profile',{detail:site}));
     }
     function reload(){settings=null;refresh()}
     window.addEventListener('storage',e=>{if(e.key==='blog.site.version')reload()},{signal});
@@ -386,29 +388,6 @@ if(document.querySelector('script[data-online]')){
   }
 
   window.blogPage(signal=>{
-    // 1. Reading Font Size Cycle (persisted)
-    const panel = document.querySelector('article.panel');
-    const fontBtn = document.getElementById('font-cycle');
-    if(panel){
-      const modes = ['md', 'lg', 'sm'];
-      const labels = {sm: '字号 A-', md: '字号 A', lg: '字号 A+'};
-      const applyFont = m => {
-        panel.classList.remove('font-sm', 'font-lg');
-        if(m !== 'md') panel.classList.add('font-' + m);
-        if(fontBtn) fontBtn.textContent = labels[m] || '字号 A';
-        try{ localStorage.setItem('journal.font', m); }catch{}
-      };
-      let cur = 'md';
-      try{ const saved = localStorage.getItem('journal.font'); if(modes.includes(saved)) cur = saved; }catch{}
-      applyFont(cur);
-      if(fontBtn){
-        fontBtn.addEventListener('click', ()=>{
-          cur = modes[(modes.indexOf(cur) + 1) % modes.length];
-          applyFont(cur);
-        }, {signal});
-      }
-    }
-
     // 2. One-click Code Block Copy Button
     document.querySelectorAll('article .prose pre').forEach(pre=>{
       if(pre.querySelector('.code-copy-btn')) return;

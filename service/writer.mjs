@@ -381,8 +381,8 @@ async function readSite(db){
     {version:0,title:'DF_ARCHIVE',intro:'',signature:'',avatar:'',icon:'',logo:''};
 }
 export async function publicProfile(db){
-  const {version,title,intro,signature,icon,avatar,logo}=await readSite(db);
-  return {version,title,intro,signature,icon:preview(icon),avatar:preview(avatar),logo:preview(logo)};
+  const {version,title,intro,signature,icon,avatar,logo,layout={}}=await readSite(db);
+  return {version,title,intro,signature,layout:layout.modernHome?layout:{nav:layout.nav,labels:layout.labels},icon:preview(icon),avatar:preview(avatar),logo:preview(logo)};
 }
 async function siteImages(db){
   const site=await readSite(db);
@@ -412,6 +412,7 @@ export async function siteSettings(env,post,data){
       if(typeof v!=='string'||v.length>len)return error('请检查布局、书架或专题文字长度。');
       layout[name]=v.trim();
     }
+    layout.modernHome=data.layout.modernHome===true;
     layout.showSummary=!!data.layout.showSummary;
     for(const k of ['day','night','featureCover']){
       const path=data.layout[k]||'';
