@@ -55,6 +55,12 @@ export async function livePosts(db,id=null,full=false,kind=null){
   return rows.map(row=>{
     const p={kind:'article',...JSON.parse(row.live),id:row.id+OFFSET,author,published:row.published};
     if(p.kind==='chatter')p.kind='moment';
+    if(p.kind==='moment'){
+      // Browsers, feeds and the star map need an accessible link label.
+      p.title=p.tags.map(t=>'#'+t).join(' ')||'动态 · '+new Date(Date.parse(row.published)+28800000).toISOString().slice(0,10);
+      p.subtitle='';
+      p.autoTitle=true;
+    }
     if(full==='lab')p.signature??=signature(row.html||'',p.title,p.tags);
     else if(full)p.body=row.html;
     return p;
@@ -240,7 +246,7 @@ export async function uploadedImage(request,env,path,admin=false){
     'X-Image-Source':'R2','Content-Length':String(obj.size)}});
 }
 function fields(data){
-  const {title,body,category,summary='',tags='',cover=''}=data;
+  const {title='',body,category,summary='',tags='',cover=''}=data;
   if(![title,body,summary,tags,cover].every(v=>typeof v==='string')||!categories.has(category)||
       title.length>120||summary.length>180||tags.length>180||body.length>60000||
       (cover&&!imagePath.test(cover)))return null;
@@ -332,6 +338,11 @@ export async function studio(env,url,post,data){
   }
   const draft=fields(data);
   if(!draft)return error('请检查标题、正文、日期和封面。项目及友链需填写完整的 http 或 https 地址。');
+  const moment=['chatter','moment'].includes(draft.kind);
+  if(moment){
+    if(!draft.body.trim())return error('请填写动态正文或插入图片。');
+    draft.title=draft.subtitle='';
+  }
   if(!draft.title&&!draft.body.trim())return error('请填写标题或正文。');
   const publish=action==='publish';
   if(action==='schedule'){
@@ -339,11 +350,7 @@ export async function studio(env,url,post,data){
     if(!Number.isFinite(t)||t<=Date.now())return error('请选择将来的发布时间。');
     draft.releaseAt=new Date(t).toISOString();
   }
-  if(draft.kind==='moment'&&!draft.title){
-    draft.autoTitle=true;
-    draft.title=draft.body.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/[#>*_]+/g,'').trim().slice(0,32)||'图片动态';
-  }
-  if((publish||action==='schedule')&&(!draft.title||(!draft.body.trim()&&!draft.link)))return error('发布前请填写标题和正文。');
+  if((publish||action==='schedule')&&((!moment&&!draft.title)||(!draft.body.trim()&&!draft.link)))return error('发布前请填写标题和正文。');
   if(publish&&draft.kind==='article'&&draft.issue){
     const used=await db.prepare("SELECT id FROM online_posts WHERE live IS NOT NULL AND id<>? AND json_extract(live,'$.issue')=? LIMIT 1").bind(id?id-OFFSET:0,draft.issue).first();
     if(used)return error('这一天已有选刊，请换一天或先清除原文的选刊日期。',409);

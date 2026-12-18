@@ -64,6 +64,7 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 .site-card img{vertical-align:middle;object-fit:contain;width:30px;height:30px;margin-right:8px}
 #sample-icon{width:16px;height:16px}#sample-avatar{width:46px;height:46px;object-fit:cover;border-radius:50%}
 @media(max-width:690px){.site-files,.site-grid{grid-template-columns:minmax(0,1fr)}}
+#studio .meta-row.tags-only{display:block}#studio .tags-only #keywords{width:100%}
 </style><link rel="stylesheet" href="/static/desk.css"><link rel="stylesheet" href="/static/control.css?v=1">
 <div class="label">DDDF152　 /　 JOURNAL</div>
 <h1>写作与站点管理</h1>
@@ -756,4 +757,4 @@ document.querySelector('#logout').onclick=()=>{
   for(const id of ['inbox','people','posts'])byId(id).replaceChildren();
   note.textContent='已退出。';
 };
-</script><script src="/static/control.js?v=1"></script><script src="/static/desk.js?v=folio1"></script></html>`;
+</script><script src="/static/control.js?v=1"></script><script src="/static/desk.js?v=moment2"></script></html>`;

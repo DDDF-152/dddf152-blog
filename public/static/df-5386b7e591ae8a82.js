@@ -2029,7 +2029,7 @@ function front(signal){
 function reader(signal){
   const article=$('article.panel'),prose=$('article.panel .prose')
   if(!article||!prose)return
-  const path=location.pathname, key='df.read.'+path, prior=read(key,{}),title=article.querySelector('h1').textContent
+  const path=location.pathname, key='df.read.'+path, prior=read(key,{}),title=article.querySelector(':scope > h1')?.textContent||document.title
   const btn=$('#font-cycle'),nav=el('div','','read-tools'),settings=el('dialog','','read-prefs')
   const head=all('article .prose :is(h1,h2,h3,h4)')
   const set=button('排版',()=>settings.showModal()),focus=button('沉浸',toggle),percent=el('small','0%')

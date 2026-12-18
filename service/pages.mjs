@@ -10,9 +10,10 @@ const tags=p=>p.tags.map(t=>`<span class="tag-px">#${esc(t)}</span>`).join('');
 const cover=(p,cls)=>p.cover?`<img class="${cls}" src="${esc(cls==='wide'?p.cover:preview(p.cover))}" alt="" loading="lazy" decoding="async" fetchpriority="low">`:'';
 const serial=i=>String(i+1).padStart(3,'0');
 function reader(p,origin=''){
-  const extra=(p.subtitle?'<p class="book-sub">'+esc(p.subtitle)+'</p>':'')+
+  const moment=p.kind==='moment';
+  const extra=(moment?'':(p.subtitle?'<p class="book-sub">'+esc(p.subtitle)+'</p>':'')+
     '<div class="record-id">DF-'+String(p.id-1000000000000).padStart(4,'0')+'　 /　 '+(p.signature?.words||0)+' 字</div>'+
-    (p.series?'<a class="tag-px" href="/?series='+encodeURIComponent(p.series)+'#articles">专题 · '+esc(p.series)+'</a>':'')+
+    (p.series?'<a class="tag-px" href="/?series='+encodeURIComponent(p.series)+'#articles">专题 · '+esc(p.series)+'</a>':''))+
     p.tags.map(t=>`<a class="tag-px" href="/?tag=${encodeURIComponent(t)}#articles">#${esc(t)}</a>`).join('')+cover(p,'wide');
   const desc=esc(p.summary||p.title);
   const rawImg=p.cover||'/static/icon-512.png';
@@ -20,7 +21,8 @@ function reader(p,origin=''){
   const card=p.cover?'summary_large_image':'summary';
   const values={EXTRA:extra,BODY:p.body,TITLE:esc(p.title),CATEGORY:p.kind==='article'?names[p.category]:kinds[p.kind],DATE:date(p),
     ID:p.id,CLASS:p.category,MINUTES:p.minutes,SUMMARY:desc};
-  let html=shell.replace(/@@([A-Z]+)@@/g,(_,k)=>values[k]??'');
+  const template=moment?shell.replace('<h1>@@TITLE@@</h1>','').replace('文章 · @@CATEGORY@@','动态'):shell;
+  let html=template.replace(/@@([A-Z]+)@@/g,(_,k)=>values[k]??'');
   html=html
     .replace(/(<meta property="og:image" content=")[^"]*(")/,`$1${img}$2`)
     .replace(/(<meta name="twitter:card" content=")[^"]*(")/,`$1${card}$2`);
@@ -73,8 +75,8 @@ function stream(html,posts,kind){
     p.tags.forEach(t=>labels.add(t));
     index[p.id]={title:p.title,summary:p.summary,body:(p.body||'').replace(/<[^>]+>/g,' '),labels:p.tags,kind,category:p.category,day:day(p)};
     const href='/article/'+p.id+'/';
-    const heading=p.autoTitle?'':'<h2><a href="'+href+'">'+esc(p.title)+'</a></h2>';
-    return '<section class="tile" data-entry="'+p.id+'">'+cover(p,'')+'<time>'+day(p)+'</time>'+heading+(p.mood?'<small>'+esc(p.mood)+'</small>':'')+
+    const heading=kind==='moment'||p.autoTitle?'':'<h2><a href="'+href+'">'+esc(p.title)+'</a></h2>';
+    return '<section class="tile" data-entry="'+p.id+'">'+cover(p,'')+'<time>'+day(p)+'</time>'+heading+(kind!=='moment'&&p.mood?'<small>'+esc(p.mood)+'</small>':'')+
       (kind==='moment'?'<div class="prose">'+p.body+'</div>':'<p>'+esc(p.summary)+'</p>')+tags(p)+
       '<a class="readlink" href="'+href+'">'+(kind==='moment'?'评论与点赞':'阅读全文')+'</a></section>';
   }).join('');
@@ -105,7 +107,7 @@ function moments(html,posts){
   if(!p)return html;
   return html.replace(/<a (?:class="is-empty" )?href="\/read\/moment\/"><strong>(\d+)<\/strong>/,(_,n)=>'<a href="/read/moment/"><strong>'+(Number(n)+notes.length)+'</strong>')
     .replace(/(<a href="\/read\/moment\/">动态 )(\d+)/,(_,prefix,n)=>prefix+(Number(n)+notes.length))
-    .replace(/<a class="sheet" href="\/read\/moment\/">.*?<\/a>/,()=>'<a class="sheet" href="/article/'+p.id+'/">'+cover(p,'')+'<div class="sheet-copy"><div class="sheet-info">03 // 动态</div><h2>'+esc(p.title)+'</h2><div class="note-preview"><span class="note-ts">'+date(p)+'</span><p>'+esc(p.summary.slice(0,52))+'</p></div></div></a>');
+    .replace(/<a class="sheet" href="\/read\/moment\/">.*?<\/a>/,()=>'<a class="sheet" href="/article/'+p.id+'/">'+cover(p,'')+'<div class="sheet-copy"><div class="sheet-info">03 // 动态</div>'+tags(p)+'<div class="note-preview"><span class="note-ts">'+date(p)+'</span><p>'+esc(p.summary.slice(0,52))+'</p></div></div></a>');
 }
 function home(html,writing,url){
   const posts=writing.filter(p=>p.kind==='article');
