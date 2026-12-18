@@ -1,4 +1,5 @@
 import MarkdownIt from './markdown.mjs';
+import {variants,preview} from './previews.mjs';
 import catalog from './catalog.mjs';
 import {allowR2Write,allowR2Read,recordR2Object} from './quota.mjs';
 
@@ -131,8 +132,18 @@ export async function photos(db,mode='all',path=''){
     mode==='summary'?'SELECT url,title,(SELECT COUNT(*) FROM wall_photos) AS total FROM wall_photos ORDER BY id DESC LIMIT 1':
     'SELECT * FROM wall_photos ORDER BY id DESC';
   try{
-    const stmt=db.prepare(query);
-    const rows=(await (mode==='exists'?stmt.bind(path):stmt).all()).results;
+    const join=mode==='exists'?'SELECT 1 FROM wall_photos w LEFT JOIN wall_cards c ON w.url=c.original WHERE w.url=? OR c.card=? LIMIT 1':
+      mode==='summary'?'SELECT w.url,w.title,c.card,(SELECT COUNT(*) FROM wall_photos) AS total FROM wall_photos w LEFT JOIN wall_cards c ON w.url=c.original ORDER BY w.id DESC LIMIT 1':
+      'SELECT w.*,c.card FROM wall_photos w LEFT JOIN wall_cards c ON w.url=c.original ORDER BY w.id DESC';
+    async function lookup(sql){
+      const stmt=db.prepare(sql);
+      return (await (mode==='exists'?(sql===join?stmt.bind(path,path):stmt.bind(path)):stmt).all()).results;
+    }
+    let rows;
+    try{rows=await lookup(join)}catch(e){
+      if(!/no such table: (?:main\.)?wall_cards/i.test(e.message))throw e;
+      rows=await lookup(query);
+    }
     if(mode!=='all')return rows;
     const details=new Map((await optional(db,'SELECT * FROM photo_info')).map(x=>[x.path,x]));
     return rows.map(p=>({...p,...details.get(p.url)}));
@@ -157,6 +168,13 @@ export async function photoStudio(env,post,data){
   await db.prepare('CREATE TABLE IF NOT EXISTS wall_photos (id INTEGER PRIMARY KEY AUTOINCREMENT,url TEXT UNIQUE NOT NULL,title TEXT NOT NULL,album TEXT NOT NULL,description TEXT NOT NULL)').run();
   await db.prepare('INSERT INTO wall_photos(url,title,album,description) VALUES(?,?,?,?) ON CONFLICT(url) DO UPDATE SET title=excluded.title,album=excluded.album,description=excluded.description')
     .bind(url,title.trim(),album.trim(),description.trim()).run();
+  if(typeof data.card==='string'&&imagePath.test(data.card)&&data.card.endsWith('.webp')&&data.card!==url){
+    const cardGate=await allowR2Read(env,1);
+    if(cardGate.allowed && await env.IMAGES.head('writing/'+data.card.slice(12))){
+      await db.prepare('CREATE TABLE IF NOT EXISTS wall_cards(original TEXT PRIMARY KEY,card TEXT NOT NULL)').run();
+      await db.prepare('INSERT OR REPLACE INTO wall_cards VALUES(?,?)').bind(url,data.card).run();
+    }
+  }
   if(meta.some(Boolean)||data.download!==undefined){
     await db.prepare('CREATE TABLE IF NOT EXISTS photo_info(path TEXT PRIMARY KEY,taken TEXT,place TEXT,camera TEXT,download INTEGER)').run();
     await db.prepare('INSERT OR REPLACE INTO photo_info VALUES(?,?,?,?,?)').bind(url,...meta,data.download?1:0).run();
@@ -202,10 +220,16 @@ export async function uploadedImage(request,env,path,admin=false){
       !(await optional(env.DB,"SELECT 1 FROM edition_art a JOIN edition_picks p ON a.day=p.day JOIN online_posts o ON p.post_id=o.id+1000000000000 WHERE a.path=? AND a.day<=? AND o.live IS NOT NULL LIMIT 1",path,new Date(Date.now()+28800000).toISOString().slice(0,10))).length)return missing();
   }
   // Revalidate publication before letting a browser reuse a content-addressed image.
+  const webp=!admin && new URL(request.url).searchParams.get('view')==='card1' && variants[path];
   const cache=admin?{'Cache-Control':'private, no-store'}:
-    {'Cache-Control':'private, no-cache',ETag:'"'+key+'"'};
+    {'Cache-Control':'private, no-cache',ETag:'"'+key+(webp?'-card1':'')+'"'};
   if(!admin&&request.headers.get('If-None-Match')===cache.ETag)
     return new Response(null,{status:304,headers:cache});
+  if(webp){
+    const bytes=Uint8Array.from(atob(webp),c=>c.charCodeAt(0));
+    return new Response(request.method==='HEAD'?null:bytes,{headers:{...cache,
+      'Content-Type':'image/webp','Content-Length':String(bytes.length),'X-Content-Type-Options':'nosniff'}});
+  }
   const readGate=await allowR2Read(env,1);
   if(!readGate.allowed)return error(readGate.error,503);
   const obj=await env.IMAGES.get('writing/'+key);
@@ -356,6 +380,10 @@ async function readSite(db){
   return row?{...JSON.parse(row.config),version:row.version}:
     {version:0,title:'DF_ARCHIVE',intro:'',signature:'',avatar:'',icon:'',logo:''};
 }
+export async function publicProfile(db){
+  const {version,title,intro,signature,icon,avatar,logo}=await readSite(db);
+  return {version,title,intro,signature,icon:preview(icon),avatar:preview(avatar),logo:preview(logo)};
+}
 async function siteImages(db){
   const site=await readSite(db);
   return [...slots.map(name=>site[name]),site.layout?.day,site.layout?.night,site.layout?.featureCover];
@@ -469,7 +497,7 @@ export async function library(env,url,post,data){
     function mark(path,name){if(!used.has(path))used.set(path,new Set());used.get(path).add(name)}
     for(const row of all)for(const path of ((row.draft+' '+row.live+' '+row.html).match(/\/api\/images\/[a-f0-9]{64}\.(?:png|gif|jpg|webp)/g)||[]))mark(path,JSON.parse(row.draft).title||'稿件');
     for(const {path} of await optional(db,'SELECT path FROM edition_art'))if(path)mark(path,'每日选刊');
-    for(const p of wall)mark(p.url,'照片墙');
+    for(const p of wall){mark(p.url,'照片墙');if(p.card)mark(p.card,'照片墙预览')}
     for(const path of site)if(path)mark(path,'站点设置');
     if(post){
       if(!imagePath.test(data.path)||typeof data.name!=='string'||data.name.length>90||typeof data.group!=='string'||data.group.length>40)return error('请检查媒体信息。');
@@ -493,7 +521,7 @@ export async function library(env,url,post,data){
   }
   if(mode==='export'){
     const tables={};
-    for(const name of ['online_posts','draft_versions','wall_photos','site_profile','messages','reactions','edition_picks','edition_notes','edition_art','media_labels','inbox_private','reader_votes','photo_info','guest_meta']){
+    for(const name of ['online_posts','draft_versions','wall_photos','wall_cards','site_profile','messages','reactions','edition_picks','edition_notes','edition_art','media_labels','inbox_private','reader_votes','photo_info','guest_meta']){
       tables[name]=await optional(db,'SELECT * FROM '+name);
     }
     return json({format:'DF-152/1',created:new Date().toISOString(),tables});

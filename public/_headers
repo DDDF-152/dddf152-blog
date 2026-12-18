@@ -1,0 +1,8 @@
+/static/df-9f0ca845a1a890f1.css
+  Cache-Control: public, max-age=31536000, immutable
+/static/df-c3dedacd56254ef4.js
+  Cache-Control: public, max-age=31536000, immutable
+/static/fonts/*
+  Cache-Control: public, max-age=604800
+/static/*.webp
+  Cache-Control: public, max-age=604800

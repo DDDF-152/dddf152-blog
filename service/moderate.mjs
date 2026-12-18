@@ -426,7 +426,7 @@ const photoDesk=(()=>{
     const {items}=await api();
     draw('photo-list',items,(li,item)=>{
       const img=el('img',''),btn=el('button','撤下');
-      img.src=item.url;img.loading='lazy';img.alt=item.title;btn.className='secondary';
+      img.src=item.card||item.url;img.loading='lazy';img.alt=item.title;btn.className='secondary';
       btn.onclick=async()=>{
         if(!confirm('从照片墙撤下「'+item.title+'」？'))return;
         const started=session;btn.disabled=true;
@@ -480,7 +480,23 @@ const photoDesk=(()=>{
             if(!r.ok)throw Error(result.error);
             row.url=result.url;
           }
-          await api({action:'publish',url:row.url,title:input.value.trim(),album,description});
+          if(!row.card&&f.size>160000&&['image/jpeg','image/png','image/webp'].includes(f.type)){
+            let img;
+            try{
+              img=await createImageBitmap(f);
+              const scale=Math.min(1,960/Math.max(img.width,img.height)),c=document.createElement('canvas');
+              c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
+              const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,c.width,c.height);
+              const small=await new Promise(done=>c.toBlob(done,'image/webp',0.82));
+              if(started!==session)return;
+              if(small?.type==='image/webp'&&small.size<f.size*0.8){
+                const r=await fetch('/api/studio/image',{method:'POST',headers:{Authorization:'Bearer '+key.value.trim(),'Content-Type':small.type},body:small});
+                if(r.ok)row.card=(await r.json()).url;
+              }
+            }catch{}finally{img?.close()}
+          }
+          if(started!==session)return;
+          await api({action:'publish',url:row.url,card:row.card,title:input.value.trim(),album,description});
           row.done=true;status.textContent=f.name+' · 已发布';
         }catch(err){row.error=err.message;status.textContent=f.name+' · '+err.message}
       }
@@ -517,7 +533,7 @@ const siteDesk=(()=>{
     const img=new Image();
     img.src=item.src;
     try{await img.decode()}catch{throw Error(labels[k]+'无法读取，请换一张 PNG 或 JPG 图片。')}
-    const max=k==='icon'?512:k==='logo'?640:1024;
+    const max=k==='icon'?192:k==='logo'?256:384;
     const w=img.naturalWidth,h=img.naturalHeight;
     if(k!=='icon'&&Math.max(w,h)<=max&&item.file.size<=5242880&&
        ['image/png','image/jpeg','image/webp','image/gif'].includes(item.file.type)){

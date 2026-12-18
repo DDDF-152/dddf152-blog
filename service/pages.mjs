@@ -1,4 +1,5 @@
-import {editionChoice,photos,livePosts,onlineId} from './writer.mjs';
+import {preview} from './previews.mjs';
+import {publicProfile,editionChoice,photos,livePosts,onlineId} from './writer.mjs';
 import shell from './shell.mjs';
 
 const kinds={article:'文章',chatter:'动态',moment:'动态',daily:'每日选刊',projects:'项目',friends:'友链'};
@@ -6,7 +7,7 @@ const names={essay:'长文',book:'读书',life:'随笔'};
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=p=>new Date(Date.parse(p.published)+28800000).toISOString().slice(0,10).replaceAll('-','.');
 const tags=p=>p.tags.map(t=>`<span class="tag-px">#${esc(t)}</span>`).join('');
-const cover=(p,cls)=>p.cover?`<img class="${cls}" src="${esc(p.cover)}" alt="" loading="lazy" decoding="async" fetchpriority="low">`:'';
+const cover=(p,cls)=>p.cover?`<img class="${cls}" src="${esc(cls==='wide'?p.cover:preview(p.cover))}" alt="" loading="lazy" decoding="async" fetchpriority="low">`:'';
 const serial=i=>String(i+1).padStart(3,'0');
 function reader(p,origin=''){
   const extra=p.tags.map(t=>`<a class="tag-px" href="/?tag=${encodeURIComponent(t)}#articles">#${esc(t)}</a>`).join('')+cover(p,'wide');
@@ -27,9 +28,9 @@ function reader(p,origin=''){
 }
 function photoWall(html,items){
   const groups=new Map();
-  const tiles=items.map(({url,title,album,description})=>{
+  const tiles=items.map(({url,title,album,description,card})=>{
     if(album)groups.set(album,(groups.get(album)||0)+1);
-    return '<section class="tile" data-group="'+esc(album)+'"><img src="'+esc(url)+'" loading="lazy" alt="'+esc(title)+'" data-photo tabindex="0" role="button">'+
+    return '<section class="tile" data-group="'+esc(album)+'"><img src="'+esc(card||preview(url))+'" data-original="'+esc(url)+'" decoding="async" loading="lazy" alt="'+esc(title)+'" data-photo tabindex="0" role="button">'+
       '<small>'+esc(album)+'</small><h2>'+esc(title)+'</h2><p>'+esc(description)+'</p></section>';
   }).join('');
   const tags=[...groups].map(([group,n])=>'<a href="?group='+encodeURIComponent(group)+'">'+esc(group)+' · '+n+'</a>').join('');
@@ -41,7 +42,7 @@ function photoSummary(html,latest){
   return html.replace(/<a (?:class="is-empty" )?href="\/explore\/photowall\/"><strong>(\d+)<\/strong>/,
     (_,n)=>'<a href="/explore/photowall/"><strong>'+(Number(n)+latest.total)+'</strong>')
     .replace(/(<a href="\/explore\/photowall\/">照片 )(\d+)/,(_,prefix,n)=>prefix+(Number(n)+latest.total))
-    .replace(/<a class="sheet sample-wall"[^>]*>.*?<\/a>/,()=>'<a class="sheet" href="/explore/photowall/"><img src="'+esc(latest.url)+'" alt=""><div class="sheet-copy"><div class="sheet-info">02 // 照片墙</div><h2>'+esc(latest.title)+'</h2></div></a>');
+    .replace(/<a class="sheet sample-wall"[^>]*>.*?<\/a>/,()=>'<a class="sheet" href="/explore/photowall/"><img src="'+esc(latest.card||preview(latest.url))+'" loading="lazy" decoding="async" fetchpriority="low" alt=""><div class="sheet-copy"><div class="sheet-info">02 // 照片墙</div><h2>'+esc(latest.title)+'</h2></div></a>');
 }
 async function edition(html,posts,url,db){
   const today=new Date(Date.now()+28800000).toISOString().slice(0,10);
@@ -124,8 +125,18 @@ function home(html,writing,url){
     .replace(/<!--online-rows-->(?:<p class="empty">.*?<\/p>)?/,match=>rows||match);
 }
 export async function onlinePage(request,env,url){
-  const response=(html,status=200)=>new Response(request.method==='HEAD'?null:html,{status,
+  // Resolve in parallel with content. Never serialize drafts or admin-only fields.
+  const profile=request.method==='GET'&&!request.headers.has('X-Page-Fragment')&&url.pathname!=='/archive/'
+    ?publicProfile(env.DB).catch(()=>null):null;
+  const response=async(html,status=200)=>{
+    const site=status===200?await profile:null;
+    if(site){
+      const data=JSON.stringify(site).replace(/</g,'\\u003c');
+      html=html.replace('</head>',()=>'<script type="application/json" id="public-profile">'+data+'</script></head>');
+    }
+    return new Response(request.method==='HEAD'?null:html,{status,
     headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+  };
   if(url.pathname.startsWith('/article/')){
     const match=/^\/article\/([1-9]\d{12})\/?$/.exec(url.pathname);
     if(!match||!onlineId(Number(match[1])))return env.ASSETS.fetch(request);

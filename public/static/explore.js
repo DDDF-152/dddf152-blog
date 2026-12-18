@@ -226,7 +226,7 @@ if(lightbox){
   function show(i){
     selected=(i+photos.length)%photos.length;
     const img=photos[selected];
-    lightbox.querySelector('img').src=img.src;
+    lightbox.querySelector('img').src=img.dataset.original||img.src;
     lightbox.querySelector('span').textContent=(selected+1)+' / '+photos.length+'　'+img.alt;
     if(!lightbox.open)lightbox.showModal();
   }

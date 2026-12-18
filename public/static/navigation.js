@@ -35,7 +35,7 @@ if(window.blogInitialIndex){
   for(const key of indexes.keys())setTimeout(()=>indexes.delete(key),60000);
 }
 async function fetchPage(url,signal){
-  const r=await fetch(url,{signal,redirect:'error',priority:'high'});
+  const r=await fetch(url,{signal,headers:{'X-Page-Fragment':'1'},redirect:'error',priority:'high'});
   if(!r.ok||!r.headers.get('Content-Type')?.includes('text/html'))throw Error('page');
   return r.text();
 }

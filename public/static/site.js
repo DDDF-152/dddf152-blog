@@ -281,6 +281,8 @@ window.blogPage(()=>{
 if(document.querySelector('script[data-online]')){
 
   let settings;
+  const initial=document.getElementById('public-profile');
+  if(initial)try{settings=Promise.resolve(JSON.parse(initial.textContent))}catch{}
   const icons='link[rel="icon"],link[rel="apple-touch-icon"]';
   const defaults=Array.from(document.head.querySelectorAll(icons),el=>el.cloneNode());
   let iconPath='';
