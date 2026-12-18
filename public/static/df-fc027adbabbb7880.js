@@ -2349,6 +2349,38 @@ function listening(signal){
   const state=$('#listen-state'),query=$('#listen-find')
   const buttons=rows.map(row=>row.querySelector('.listen-play'))
   let current=-1,request=0
+  const wave=hero.querySelector('.listen-wave')
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  const progress=hero.querySelector('.record-progress')
+  let playing=false,offscreen=false,swap
+  function motion(){
+    hero.classList.toggle('spinning',playing&&!audio.paused&&!audio.ended)
+    hero.classList.toggle('frozen',document.hidden||offscreen)
+  }
+  if(wave){
+    const bars=[4,8,6,14,10,6,18,24,12,5,11,17,8,12,20,15,10,6,15,12,5,9,6,3]
+    wave.replaceChildren(...bars.map((h,i)=>{
+      const bar=el('i')
+      bar.style.height=h+'px'
+      bar.style.setProperty('--beat',(530+(i*137)%420)+'ms')
+      bar.style.animationDelay=(-i*83)+'ms'
+      return bar
+    }))
+  }
+  rows.slice(0,6).forEach((row,i)=>row.style.setProperty('--cue',i*45+'ms'))
+  if('IntersectionObserver' in window){
+    const observer=new IntersectionObserver(([entry])=>{offscreen=!entry.isIntersecting;motion()})
+    observer.observe(hero)
+    signal.addEventListener('abort',()=>observer.disconnect(),{once:true})
+  }
+  document.addEventListener('visibilitychange',motion,{signal})
+  function tick(){
+    if(!progress)return
+    const ratio=audio.duration>0&&Number.isFinite(audio.duration)?audio.currentTime/audio.duration:0
+    progress.style.strokeDashoffset=String(100*(1-Math.min(1,ratio)))
+  }
+  for(const evt of ['timeupdate','durationchange','seeking','ended'])audio.addEventListener(evt,tick,{signal})
+  signal.addEventListener('abort',()=>swap?.cancel(),{once:true})
   function filter(){
     const term=query.value.trim().toLowerCase()
     for(const row of rows)row.hidden=!row.querySelector('.listen-copy').textContent.toLowerCase().includes(term)
@@ -2358,7 +2390,7 @@ function listening(signal){
     for(const id of ['#listen-prev','#listen-next'])$(id).disabled=n<2
   }
   function sync(){
-    hero.classList.toggle('spinning',!audio.paused)
+    motion()
     buttons.forEach((b,i)=>{
       const active=i===current&&!audio.paused
       b.textContent=active?'Ⅱ 暂停':'▶ 播放'
@@ -2372,7 +2404,15 @@ function listening(signal){
     const token=++request
     if(current===i&&!audio.paused){audio.pause();return}
     if(current!==i||audio.error){
-      current=i
+      const direction=current>=0&&i<current?-1:1
+      current=i;playing=false;motion()
+      hero.classList.add('has-track')
+      if(progress)progress.style.strokeDashoffset='100'
+      swap?.cancel()
+      if(!reduced.matches)swap=deck.querySelector('.now-playing').animate?.([
+        {opacity:.15,transform:'translateX('+direction*14+'px)'},
+        {opacity:1,transform:'translateX(0)'}
+      ],{duration:340,easing:'cubic-bezier(.18,.8,.28,1)'})
       $('#track-name').textContent=rows[i].querySelector('h2').textContent
       $('#track-artist').textContent=rows[i].querySelector('.listen-artist').textContent
       audio.src=buttons[i].dataset.src
@@ -2399,10 +2439,10 @@ function listening(signal){
   $('#listen-prev').onclick=()=>skip(-1)
   $('#listen-next').onclick=()=>skip(1)
   buttons.forEach((b,i)=>b.onclick=()=>play(i))
-  audio.onplaying=()=>{state.textContent='';sync()}
-  audio.onpause=()=>{state.textContent='';sync()}
-  audio.onwaiting=()=>{state.textContent='正在缓冲…'}
-  audio.onerror=()=>{state.textContent='音频不可用或浏览器不支持此格式。';sync()}
+  audio.onplaying=()=>{playing=true;state.textContent='';sync()}
+  audio.onpause=()=>{playing=false;state.textContent='';sync()}
+  audio.onwaiting=()=>{playing=false;motion();state.textContent='正在缓冲…'}
+  audio.onerror=()=>{playing=false;state.textContent='音频不可用或浏览器不支持此格式。';sync()}
   audio.onended=()=>skip(1,false)
   signal.addEventListener('abort',()=>{request++;audio.pause();audio.removeAttribute('src');audio.load()},{once:true})
 }
