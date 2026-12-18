@@ -1,5 +1,5 @@
 import {preview} from './previews.mjs';
-import {publicProfile,editionArt,notesFor,editionChoice,photos,livePosts,onlineId} from './writer.mjs';
+import {songPicks,publicProfile,editionArt,notesFor,editionChoice,photos,livePosts,onlineId} from './writer.mjs';
 import shell from './shell.mjs';
 
 const kinds={article:'文章',chatter:'动态',moment:'动态',daily:'每日选刊',projects:'项目',friends:'友链'};
@@ -147,6 +147,19 @@ export async function onlinePage(request,env,url){
     return new Response(request.method==='HEAD'?null:html,{status,
     headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
   };
+  if(url.pathname==='/explore/listening/'){
+    const [file,items]=await Promise.all([env.ASSETS.fetch(new Request(url.origin+url.pathname)),songPicks(env.DB)]);
+    if(!file.ok)return file;
+    const html=await file.text();
+    if(!items.length)return response(html);
+    const rows=items.map((p,i)=>{
+      return '<section class="listen-song" id="track-'+p.id+'"><div class="listen-number">'+(p.pinned?'★ ':'')+serial(i+1)+'</div>'+
+        '<div class="listen-copy"><h2>'+esc(p.title)+'</h2><div class="listen-artist">'+esc(p.artist)+'</div>'+
+        (p.note?'<p>'+esc(p.note)+'</p>':'')+'</div>'+
+        '<button type="button" class="listen-play" data-src="'+esc(p.link)+'" aria-label="播放 '+esc(p.title)+'" aria-pressed="false">▶ 播放</button></section>';
+    }).join('');
+    return response(html.replace(/<p class="listen-empty">[^<]*<\/p>/,()=>rows));
+  }
   if(url.pathname.startsWith('/article/')){
     const match=/^\/article\/([1-9]\d{12})\/?$/.exec(url.pathname);
     if(!match||!onlineId(Number(match[1])))return env.ASSETS.fetch(request);

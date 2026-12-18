@@ -485,6 +485,7 @@ header .bar nav{white-space:nowrap;gap:clamp(14px,1.7vw,26px)}
 }
 @media(max-width:540px){
   header .bar nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;font-size:14px}
+  header .bar nav:has(a:nth-of-type(9)){grid-template-columns:repeat(5,minmax(0,1fr));font-size:clamp(12px,3.5vw,14px)}
   header .bar nav a{text-align:center;padding:9px 0}
   header .bar nav a[aria-current]:after{bottom:2px;left:30%;width:40%}
   #articles{scroll-margin-top:150px}

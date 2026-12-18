@@ -495,9 +495,50 @@ export async function editionArt(db,day){
 export async function notesFor(db,day){
   return (await optional(db,'SELECT note FROM edition_notes WHERE day=?',day))[0]?.note||'';
 }
+export async function songPicks(db,manage=false){
+  const sql='SELECT * FROM song_picks'+(manage?'':' WHERE visible=1')+' ORDER BY pinned DESC, id DESC';
+  return optional(db,sql);
+}
+async function saveSongPick(env,data){
+  const db=env.DB;
+  const {id=0,version=0,action}=data;
+  if(!Number.isSafeInteger(id)||id<0||!Number.isSafeInteger(version)||version<0)return error('请重新打开推荐。');
+  await db.prepare(`CREATE TABLE IF NOT EXISTS song_picks(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,version INTEGER NOT NULL,title TEXT NOT NULL,artist TEXT NOT NULL,
+    note TEXT NOT NULL,link TEXT NOT NULL,visible INTEGER NOT NULL,pinned INTEGER NOT NULL,updated TEXT NOT NULL)`).run();
+  if(action==='remove'&&id){
+    const r=await db.prepare('DELETE FROM song_picks WHERE id=? AND version=?').bind(id,version).run();
+    return r.meta.changes?json({ok:true}):conflict();
+  }
+  if(action!=='save')return error('无法识别的操作。');
+  const fields=[];
+  for(const [k,max] of [['title',120],['artist',120],['note',1200],['link',2048]]){
+    const v=data[k]??'';
+    if(typeof v!=='string'||v.length>max)return error('请检查曲目信息和长度。');
+    fields.push(v.trim());
+  }
+  if(!fields[0]||!fields[1])return error('请填写歌名和歌手。');
+  if(!fields[3]&&data.visible===true)return error('请先上传音频或填写可直接播放的音频地址。');
+  if(/^\/api\/listening\/[a-f0-9-]{36}\.(mp3|m4a|ogg|flac|wav)$/.test(fields[3])){
+    const gate=await allowR2Read(env,1);
+    if(!gate.allowed)return error(gate.error,503);
+    if(!await env.IMAGES.head(fields[3].slice(5)))return error('找不到音频，请重新上传。');
+  }else if(fields[3]){
+    let u;
+    try{u=new URL(fields[3])}catch{}
+    if(!u||u.protocol!=='https:'||u.username||u.password)return error('请填写 HTTPS 音频直链。');
+    if(/(?:^|\.)(music\.163\.com|y\.qq\.com|open\.spotify\.com|music\.apple\.com)$/i.test(u.hostname)&&!(/\.(mp3|m4a|ogg|wav|flac)$/i.test(u.pathname)))return error('歌曲分享页不能直接播放，请上传音频或使用音频直链。');
+    fields[3]=u.href;
+  }
+  fields.push(Number(data.visible===true),Number(data.pinned===true),new Date().toISOString());
+  const row=id?await db.prepare('UPDATE song_picks SET version=version+1,title=?,artist=?,note=?,link=?,visible=?,pinned=?,updated=? WHERE id=? AND version=? RETURNING id').bind(...fields,id,version).first():
+    await db.prepare('INSERT INTO song_picks(version,title,artist,note,link,visible,pinned,updated) VALUES(1,?,?,?,?,?,?,?) RETURNING id').bind(...fields).first();
+  return row?json(row):conflict();
+}
 export async function library(env,url,post,data){
   const db=env.DB;
   const mode=url.searchParams.get('mode');
+  if(mode==='song-picks')return post?saveSongPick(env,data):json({items:await songPicks(db,true)});
   if(mode==='snapshots'){
     if(post&&data.action==='snapshot')return await snapshot(env,true)||error('未配置存储。');
     if(url.searchParams.has('slot'))return getSnapshot(env,url.searchParams.get('slot'));
@@ -554,7 +595,7 @@ export async function library(env,url,post,data){
   }
   if(mode==='export'){
     const tables={};
-    for(const name of ['online_posts','draft_versions','article_releases','wall_photos','wall_cards','site_profile','messages','reactions','edition_picks','edition_notes','edition_art','media_labels','inbox_private','reader_votes','photo_info','guest_meta']){
+    for(const name of ['online_posts','draft_versions','article_releases','wall_photos','wall_cards','song_picks','site_profile','messages','reactions','edition_picks','edition_notes','edition_art','media_labels','inbox_private','reader_votes','photo_info','guest_meta']){
       tables[name]=await optional(db,'SELECT * FROM '+name);
     }
     return json({format:'DF-152/1',created:new Date().toISOString(),tables});

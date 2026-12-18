@@ -52,3 +52,11 @@
 #versions details{border-top:1px solid #c1d3f3}
 #versions pre{max-height:36vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.7;padding:12px;background:white}
 @media(max-width:740px){.library-tools{grid-template-columns:1fr 1fr}.library-tools input,.library-tools select:last-child{grid-column:1/-1}#library-results li>div:last-child{gap:6px}#article-library{padding:12px}#library-results button.secondary{padding:8px}}
+
+#pick-manager form{display:grid;gap:10px;grid-template-columns:1fr 1fr;margin:12px 0}
+#pick-manager form>*{min-width:0;grid-column:1/-1}
+#pick-manager form>label:nth-child(-n+2){grid-column:auto}
+#pick-manager input:not([type=checkbox]),#pick-manager textarea,#pick-manager audio{width:100%;display:block;margin-top:6px}
+.pick-row{display:flex;align-items:center;gap:8px;border-top:1px solid #ceddf6;padding:10px 0;flex-wrap:wrap}
+.pick-row span{min-width:155px;flex:1;overflow-wrap:anywhere}
+@media(max-width:520px){#pick-manager form{grid-template-columns:1fr}}

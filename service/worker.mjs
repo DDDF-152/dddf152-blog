@@ -1,4 +1,4 @@
-import {musicStudio,musicUpload} from './music.mjs';
+import {musicStudio,musicUpload,listeningFile} from './music.mjs';
 import topics from './topics.mjs';
 import {adminPage} from './moderate.mjs';
 import {snapshot,due,library,deskLog,siteSettings,editionStudio,labMonth,photoStudio,studio,uploadImage,uploadedImage,combinedArticles,hasLive} from './writer.mjs';
@@ -75,6 +75,7 @@ async function handle(request,env){
     if(path==='/'||/^\/(read|lab|explore)\//.test(path)||path==='/archive/'||path.startsWith('/article/'))return onlinePage(request,env,url);
     return serveImage(request,env);
   }
+  if(path.startsWith('/api/listening/')&&['GET','HEAD'].includes(request.method))return listeningFile(request,env,path);
   if(path==='/api/site'&&request.method==='GET')return siteSettings(env,false);
   if(path.startsWith('/api/images/')&&['GET','HEAD'].includes(request.method))
     return uploadedImage(request,env,path);
@@ -82,7 +83,7 @@ async function handle(request,env){
   if(articleRoute&&request.method==='GET')return combinedArticles(env,articleRoute[1]?Number(articleRoute[1]):null,articles);
   if(path==='/api/manage/'&&request.method==='GET'){
     return new Response(adminPage,{headers:{...headers,'Content-Type':'text/html;charset=UTF-8',
-      'Content-Security-Policy':"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; frame-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
+      'Content-Security-Policy':"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; media-src 'self' blob: https:; frame-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
   if(!db||!env.ADMIN_KEY||env.ADMIN_KEY.length<32)return fail('互动服务尚未配置。',503);
   if(!['/api/community','/api/moderate','/api/ops','/api/studio/library','/api/studio/site','/api/studio/edition','/api/studio/photos','/api/studio/music','/api/studio/audio','/api/studio','/api/studio/image'].includes(path))return fail('没有这个接口。',404);

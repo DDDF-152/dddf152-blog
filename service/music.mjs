@@ -227,7 +227,9 @@ export async function musicUpload(request,env,url){
   await init(env.DB);
   const size=Number(request.headers.get('Content-Length'));
   if(!size||size>(types[ext].startsWith('audio/')?60:5)*1024*1024)return fail('音频上限 60 MB，封面上限 5 MB。',413);
-  const file=crypto.randomUUID()+'.'+ext,key='music/'+file;
+  const pick=url.searchParams.get('for')==='listening';
+  if(pick&&!types[ext].startsWith('audio/'))return fail('请选择音频文件。',415);
+  const file=crypto.randomUUID()+'.'+ext,key=(pick?'listening/':'music/')+file;
   const gate=await allowR2Write(env,size,key);
   if(!gate.allowed)return fail(gate.error,gate.status||503);
   await env.IMAGES.put(key,request.body,{httpMetadata:{contentType:types[ext]}});
@@ -238,7 +240,17 @@ export async function musicUpload(request,env,url){
     return fail('文件内容与扩展名不匹配。',415);
   }
   await recordR2Object(env.DB,key,size);
-  return json({url:'/api/music/file/'+file});
+  return json({url:(pick?'/api/listening/':'/api/music/file/')+file});
+}
+
+export async function listeningFile(request,env,path){
+  const match=/^\/api\/listening\/([a-f0-9-]{36})\.(mp3|m4a|ogg|flac|wav)$/.exec(path);
+  if(!match)return fail('音频不存在。',404);
+  let row;
+  try{row=await env.DB.prepare('SELECT 1 FROM song_picks WHERE visible=1 AND link=? LIMIT 1').bind(path).first()}
+  catch(e){if(!/no such table/i.test(e.message))throw e}
+  if(!row)return fail('音频未公开。',404);
+  return streamAudio(request,env,match,'listening/');
 }
 
 export async function musicFile(request,env,path){
@@ -249,12 +261,15 @@ export async function musicFile(request,env,path){
     AND COALESCE(json_extract(data,'$.hidden'),0)=0
     AND COALESCE(json_extract(data,'$.removed'),0)=0 LIMIT 1`).bind(path,path).first();
   if(!row)return fail('文件未公开。',404);
+  return streamAudio(request,env,match,'music/');
+}
+async function streamAudio(request,env,match,prefix){
   const readGate=await allowR2Read(env,request.method==='HEAD'?1:2);
   if(!readGate.allowed)return fail(readGate.error,503);
-  const key='music/'+match[1]+'.'+match[2],meta=await env.IMAGES.head(key);
+  const key=prefix+match[1]+'.'+match[2],meta=await env.IMAGES.head(key);
   if(!meta)return fail('文件不存在。',404);
   const size=meta.size,headers=new Headers({'Content-Type':types[match[2]],'Accept-Ranges':'bytes',
-    'Cache-Control':'private, max-age=300','X-Content-Type-Options':'nosniff',ETag:meta.httpEtag});
+    'Cache-Control':prefix==='listening/'?'private, no-cache':'private, max-age=300','X-Content-Type-Options':'nosniff',ETag:meta.httpEtag});
   const range=request.method==='GET'&&request.headers.get('Range');
   let start=0,end=size-1;
   if(range){
@@ -263,7 +278,7 @@ export async function musicFile(request,env,path){
       start=parts[1]?Number(parts[1]):Math.max(0,size-Number(parts[2]));
       if(parts[1]&&parts[2])end=Math.min(end,Number(parts[2]));
     }
-    if(!parts||start>end)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});
+    if(!parts||(!parts[1]&&!parts[2])||start>end)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});
     headers.set('Content-Range',`bytes ${start}-${end}/${size}`);
   }
   const length=end-start+1;

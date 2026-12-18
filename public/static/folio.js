@@ -404,7 +404,71 @@ function galaxy(signal){
   signal.addEventListener('abort',()=>{stop();ro.disconnect()},{once:true})
   filter();move()
 }
+function listening(signal){
+  const audio=$('#listen-audio')
+  if(!audio)return
+  const rows=all('.listen-song'),deck=$('.player-deck'),hero=$('.listen-head')
+  const state=$('#listen-state'),query=$('#listen-find')
+  const buttons=rows.map(row=>row.querySelector('.listen-play'))
+  let current=-1,request=0
+  function filter(){
+    const term=query.value.trim().toLowerCase()
+    for(const row of rows)row.hidden=!row.querySelector('.listen-copy').textContent.toLowerCase().includes(term)
+    const n=rows.filter(r=>!r.hidden).length
+    $('#listen-count').textContent=n+' 首'
+    $('#listen-none').hidden=!!n||!rows.length
+    for(const id of ['#listen-prev','#listen-next'])$(id).disabled=n<2
+  }
+  function sync(){
+    hero.classList.toggle('spinning',!audio.paused)
+    buttons.forEach((b,i)=>{
+      const active=i===current&&!audio.paused
+      b.textContent=active?'Ⅱ 暂停':'▶ 播放'
+      b.setAttribute('aria-pressed',String(active))
+      b.setAttribute('aria-label',(active?'暂停 ':'播放 ')+rows[i].querySelector('h2').textContent)
+      rows[i].classList.toggle('selected',i===current)
+    })
+  }
+  async function play(i){
+    if(i<0||!buttons[i])return
+    const token=++request
+    if(current===i&&!audio.paused){audio.pause();return}
+    if(current!==i||audio.error){
+      current=i
+      $('#track-name').textContent=rows[i].querySelector('h2').textContent
+      $('#track-artist').textContent=rows[i].querySelector('.listen-artist').textContent
+      audio.src=buttons[i].dataset.src
+    }
+    state.textContent='正在缓冲…'
+    try{await audio.play()}catch(e){
+      if(token===request&&!signal.aborted&&e.name!=='AbortError')state.textContent='暂时无法播放，请重试或选择其他曲目。'
+    }
+    sync()
+  }
+  function skip(step,repeat=true){
+    const ids=rows.map((r,i)=>r.hidden?-1:i).filter(i=>i>=0)
+    if(!ids.length)return
+    const at=ids.indexOf(current)
+    if(!repeat&&(at===-1||at===ids.length-1))return
+    const next=at<0?0:(at+step+ids.length)%ids.length
+    play(ids[next])
+  }
+  query.oninput=filter;filter()
+  if(!rows.length){$('.listen-bar').hidden=true;return}
+  deck.hidden=false
+  $('#track-name').textContent='选择一首歌'
+  $('#listen-prev').onclick=()=>skip(-1)
+  $('#listen-next').onclick=()=>skip(1)
+  buttons.forEach((b,i)=>b.onclick=()=>play(i))
+  audio.onplaying=()=>{state.textContent='';sync()}
+  audio.onpause=()=>{state.textContent='';sync()}
+  audio.onwaiting=()=>{state.textContent='正在缓冲…'}
+  audio.onerror=()=>{state.textContent='音频不可用或浏览器不支持此格式。';sync()}
+  audio.onended=()=>skip(1,false)
+  signal.addEventListener('abort',()=>{request++;audio.pause();audio.removeAttribute('src');audio.load()},{once:true})
+}
 function channels(signal){
+  listening(signal)
   const path=location.pathname,grid=$('.channel .tiles')
   document.body.dataset.channel=path.split('/')[2]||path.split('/')[1]
   if(!grid)return

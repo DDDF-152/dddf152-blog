@@ -56,7 +56,7 @@ async function getImage(path){
   return r.blob()
 }
 const modules={hero:'主视觉',feature:'重点文章',articles:'文章列表',fragment:'思想切片',series:'专题',books:'书架',saved:'本机收藏',extras:'栏目卡片',daily:'每日选刊',photos:'照片墙',notes:'动态',projects:'项目',profile:'作者信息',status:'时间栏'}
-const nav=Object.fromEntries(['首页','动态','每日选刊','照片墙','项目','友链','灵境','留言'].map(x=>[x,x]))
+const nav=Object.fromEntries(['首页','动态','每日选刊','照片墙','音乐','项目','友链','灵境','留言'].map(x=>[x,x]))
 const layoutFields={},lists={},images={}
 const area=$('layout-panel')
 function group(title,inside=area){
@@ -379,14 +379,113 @@ function vault(host){
   const fore=field('前言','fore','area',host),after=field('后记','after','area',host)
   for(const [f,t] of [['epub','EPUB'],['md','Markdown'],['pdf','打印 / PDF']])host.append(btn(t,()=>anthology(y.value,fore.value,after.value,f)))
 }
-const panels=[['media-library','media-body',media],['vault','vault-body',vault],['insights','dashboard-data',insights]]
+let musicEvents=new AbortController()
+async function songManager(host){
+  const epoch=session
+  const form=el('form',''),list=el('div',''),message=el('p','')
+  const view=el('a','查看音乐推荐页 ↗')
+  view.href='/explore/listening/';view.target='_blank';view.rel='noopener'
+  const title=field('歌名','pick-title','text',form),artist=field('歌手 / 音乐人','pick-artist','text',form)
+  title.required=artist.required=true;title.maxLength=artist.maxLength=120
+  const note=field('推荐语','pick-note','area',form)
+  const file=field('上传音频（最大 60 MB）','pick-file','file',form)
+  file.accept='.mp3,.m4a,.ogg,.wav,.flac'
+  const link=field('或填写 HTTPS 音频直链','pick-link','url',form)
+  const source=el('small',''),listen=el('audio','')
+  listen.preload='none';listen.controls=true;listen.hidden=true
+  let local='',uploaded='',saved=''
+  function stop(){
+    listen.pause();listen.removeAttribute('src');listen.load();listen.hidden=true
+    if(local)URL.revokeObjectURL(local)
+    local=''
+  }
+  function preview(){
+    stop()
+    const f=file.files[0]
+    file.disabled=!!link.value.trim()
+    link.disabled=!!f
+    source.textContent=f?'已选择 '+f.name:link.value.trim()?'外部音频，发布后读者可见此地址。':saved?'保留已上传的音频，重新选择文件即可替换。':'请选择音频来源。'
+    if(f)local=URL.createObjectURL(f)
+    const src=local||(/^https:\/\//i.test(link.value.trim())?link.value.trim():!link.value.trim()&&current.visible?saved:'')
+    if(src){listen.src=src;listen.hidden=false}
+  }
+  file.onchange=()=>{uploaded='';preview()}
+  link.oninput=preview
+  form.append(source,listen)
+  const clear=btn('重新选择音源',()=>{file.value='';link.value='';uploaded='';preview()})
+  clear.className='secondary';form.append(clear)
+  $('music-picks').addEventListener('toggle',()=>{if(!$('music-picks').open)listen.pause()},{signal:musicEvents.signal})
+  musicEvents.signal.addEventListener('abort',stop,{once:true})
+  note.maxLength=1200;link.maxLength=2048;note.rows=4
+  note.placeholder='你在什么时候听到这首歌？';link.placeholder='https://…'
+  const pinned=field('置顶推荐','pick-pin','checkbox',form)
+  const post=el('button','发布推荐'),draft=el('button','保存草稿'),cancel=el('button','取消编辑')
+  form.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.preventDefault()})
+  draft.className=cancel.className='secondary';draft.value='draft';cancel.type='button'
+  message.setAttribute('role','status')
+  form.append(post,draft,cancel)
+  host.replaceChildren(view,el('p','上传你有权分享的音频，或填写可直接播放的音频地址。支持 MP3、M4A、OGG、WAV、FLAC，推荐 MP3。请试听后再发布。'),form,message,list)
+  let current={},saving=false
+  function edit(p={}){
+    current=p;title.value=p.title||'';artist.value=p.artist||'';note.value=p.note||'';pinned.checked=!!p.pinned
+    saved=p.link?.startsWith('/api/listening/')?p.link:''
+    file.value='';uploaded='';link.value=saved?'':p.link||'';preview()
+    cancel.hidden=!p.id;post.textContent=p.visible?'发布更新':'发布推荐';draft.textContent=p.visible?'撤下并存为草稿':'保存草稿'
+    if(p.id){title.focus();form.scrollIntoView({block:'nearest'})}
+  }
+  async function refresh(){
+    const {items}=await library('song-picks')
+    if(epoch!==session)return
+    list.replaceChildren(el('h3','我的推荐 · '+items.length))
+    for(const p of items){
+      const row=el('div','');row.className='pick-row'
+      row.append(el('span',(p.visible?'已发布':'草稿')+(p.pinned?' ★':'')+'　'+p.title+' · '+p.artist))
+      row.append(btn('编辑',()=>{if(!saving){message.textContent='';edit(p)}}))
+      const remove=btn('删除',async()=>{
+        if(saving||!confirm('删除「'+p.title+'」的推荐？已上传的音频仍保存在存储桶中。'))return
+        await library('song-picks',{action:'remove',id:p.id,version:p.version})
+        if(current.id===p.id)edit()
+        message.textContent='已删除推荐。';await refresh()
+      })
+      remove.className='secondary';row.append(remove);list.append(row)
+    }
+  }
+  cancel.onclick=()=>{edit();message.textContent=''}
+  form.onsubmit=async e=>{
+    e.preventDefault()
+    if(saving)return
+    const visible=e.submitter===post
+    if(current.visible&&!visible&&!confirm('撤下公开推荐并保存为草稿？'))return
+    saving=true;form.inert=list.inert=true
+    try{
+      const f=file.files[0]
+      if(!title.value.trim()||!artist.value.trim())throw Error('请填写歌名和歌手。')
+      if(f&&!uploaded){
+        if(f.size>60*1024*1024)throw Error('音频不能超过 60 MB。')
+        const ext=f.name.split('.').pop().toLowerCase()
+        message.textContent='正在上传音频，请稍候…'
+        const res=await fetch('/api/studio/audio?for=listening&ext='+encodeURIComponent(ext),{method:'POST',headers:{Authorization:'Bearer '+key.value.trim(),'X-Grant':grant},body:f})
+        const data=await res.json()
+        if(epoch!==session)return
+        if(!res.ok)throw Error(data.error)
+        uploaded=data.url
+      }
+      await library('song-picks',{action:'save',id:current.id||0,version:current.version||0,title:title.value,artist:artist.value,note:note.value,link:uploaded||link.value.trim()||saved,pinned:pinned.checked,visible})
+      message.textContent=visible?'已发布到音乐推荐页。':'已保存为草稿，仅自己可见。'
+      edit();await refresh()
+    }catch(e){message.textContent=e.message}finally{saving=false;form.inert=list.inert=false}
+  }
+  edit();await refresh()
+}
+const panels=[['music-picks','pick-manager',songManager],['media-library','media-body',media],['vault','vault-body',vault],['insights','dashboard-data',insights]]
 for(const [id,target,fn] of panels)$(id).ontoggle=async()=>{
-  if(panel.hidden||!$(id).open)return
+  if(panel.hidden||!$(id).open||id==='music-picks'&&$(target).querySelector('form'))return
   const epoch=session
   $(target).textContent='读取中…'
   try{await fn($(target))}catch(e){if(epoch===session)$(target).textContent=e.message}
 }
 function reset(){
+  musicEvents.abort();musicEvents=new AbortController()
   clearImages()
   for(const [id,target] of panels){$(id).open=false;$(target).replaceChildren()}
 }
