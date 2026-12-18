@@ -388,6 +388,34 @@ async function songManager(host){
   const title=field('歌名','pick-title','text',form),artist=field('歌手 / 音乐人','pick-artist','text',form)
   title.required=artist.required=true;title.maxLength=artist.maxLength=120
   const note=field('推荐语','pick-note','area',form)
+  const lyrics=field('歌词（选填，可粘贴 LRC 或纯文本）','pick-lyrics','area',form)
+  lyrics.rows=7;lyrics.maxLength=50000
+  lyrics.placeholder='[00:05.00]第一句\n[00:09.50]第二句'
+  const lyricFile=field('导入歌词文件（.lrc / .txt）','pick-lyric-file','file',form)
+  lyricFile.accept='.lrc,.txt'
+  const hint=el('small','');form.append(hint)
+  let importing=0
+  function describeLyrics(){
+    const n=lyrics.value.split('\n').filter(t=>/^\s*\[\d{1,3}:[0-5]?\d(?:[.:]\d{1,3})?\]/.test(t)).length
+    hint.textContent=(n?'已识别 '+n+' 行同步歌词':lyrics.value.trim()?'纯文本歌词，读者可以滚动查看。':'不填歌词也能发布。')+'　'+lyrics.value.length+' / 50000'
+  }
+  lyrics.oninput=()=>{importing++;describeLyrics()}
+  lyricFile.onchange=async()=>{
+    const f=lyricFile.files[0];if(!f)return
+    lyricFile.value=''
+    const mark=++importing
+    try{
+      if(f.size>220000)throw Error('文件过大，请使用 50,000 字以内的歌词文件。')
+      const bytes=await f.arrayBuffer()
+      let text
+      try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
+      catch{text=new TextDecoder('gb18030',{fatal:true}).decode(bytes)}
+      if(mark!==importing||session!==epoch)return
+      if(text.includes('\0')||text.length>50000)throw Error('请使用 UTF-8 编码且不超过 50,000 字的文本文件。')
+      if(lyrics.value.trim()&&!confirm('用文件内容替换当前编辑框内的歌词？'))return
+      lyrics.value=text;describeLyrics()
+    }catch(e){hint.textContent='导入失败。'+e.message}
+  }
   const file=field('上传音频（最大 60 MB）','pick-file','file',form)
   file.accept='.mp3,.m4a,.ogg,.wav,.flac'
   const link=field('或填写 HTTPS 音频直链','pick-link','url',form)
@@ -427,6 +455,7 @@ async function songManager(host){
   host.replaceChildren(view,el('p','上传你有权分享的音频，或填写可直接播放的音频地址。支持 MP3、M4A、OGG、WAV、FLAC，推荐 MP3。请试听后再发布。'),form,message,list)
   let current={},saving=false
   function edit(p={}){
+    importing++;lyrics.value=p.lyrics||'';describeLyrics()
     current=p;title.value=p.title||'';artist.value=p.artist||'';note.value=p.note||'';pinned.checked=!!p.pinned
     saved=p.link?.startsWith('/api/listening/')?p.link:''
     file.value='';uploaded='';link.value=saved?'':p.link||'';preview()
@@ -470,7 +499,7 @@ async function songManager(host){
         if(!res.ok)throw Error(data.error)
         uploaded=data.url
       }
-      await library('song-picks',{action:'save',id:current.id||0,version:current.version||0,title:title.value,artist:artist.value,note:note.value,link:uploaded||link.value.trim()||saved,pinned:pinned.checked,visible})
+      await library('song-picks',{action:'save',id:current.id||0,version:current.version||0,title:title.value,artist:artist.value,note:note.value,lyrics:lyrics.value,link:uploaded||link.value.trim()||saved,pinned:pinned.checked,visible})
       message.textContent=visible?'已发布到音乐推荐页。':'已保存为草稿，仅自己可见。'
       edit();await refresh()
     }catch(e){message.textContent=e.message}finally{saving=false;form.inert=list.inert=false}

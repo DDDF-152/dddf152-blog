@@ -204,3 +204,12 @@ header .bar nav.custom-order{flex-wrap:wrap;justify-content:center}
 .listen-empty,#listen-none{padding:40px 18px;text-align:center;background:var(--paper)}
 @media(max-width:640px){.record-art{right:-60px}.listen-head{min-height:186px}.listening{padding-top:18px}.listen-head p{max-width:156px}.listen-song{gap:10px}.listen-copy h2{font-size:18px}.listen-number{display:none}.listen-play{padding:10px}.transport{flex-basis:100%}.listen-bar label{font-size:0}.listen-bar input{font-size:15px}}
 @media(max-width:380px){.record-art{right:-88px}.listen-head{padding-left:14px}.record-art b{font-size:16px}}
+
+#song-lyrics{width:100%;min-width:0;border-top:1px solid #37507b;padding-top:12px}
+#song-lyrics summary{color:#f3f8ff;cursor:pointer;font-size:15px;text-align:left}
+#lyric-mode{color:#b3ccf6;letter-spacing:.04em}
+#lyric-lines{position:relative;max-height:clamp(155px,29vh,286px);overflow:auto;overscroll-behavior:contain;scrollbar-color:#5974bc transparent;scrollbar-width:thin;white-space:pre-wrap;text-align:center;font-size:16px;line-height:2;overflow-wrap:anywhere;color:#d0defa}
+#lyric-lines:not(:empty){margin-top:12px;padding:12px 0}
+#lyric-lines button{display:block;color:#adbee2;border:0;background:transparent;width:100%;padding:7px 10px;font:inherit;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer;transition:color .2s,background .2s}
+#lyric-lines button:is(:hover,:focus-visible){color:white;background:#123060}
+#lyric-lines button[aria-current=true]{color:#d5ff35;background:linear-gradient(90deg,transparent,#1640aa7a,transparent);font-weight:700}

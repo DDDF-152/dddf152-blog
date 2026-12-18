@@ -496,8 +496,13 @@ export async function notesFor(db,day){
   return (await optional(db,'SELECT note FROM edition_notes WHERE day=?',day))[0]?.note||'';
 }
 export async function songPicks(db,manage=false){
-  const sql='SELECT * FROM song_picks'+(manage?'':' WHERE visible=1')+' ORDER BY pinned DESC, id DESC';
+  const sql=(manage?'SELECT * FROM song_picks':'SELECT id,title,artist,link,note,pinned,version FROM song_picks WHERE visible=1')+' ORDER BY pinned DESC, id DESC';
   return optional(db,sql);
+}
+export async function songLyrics(db,id){
+  if(!Number.isSafeInteger(id)||id<1)return missing();
+  const [row]=await optional(db,'SELECT * FROM song_picks WHERE id=? AND visible=1',id);
+  return row?json({lyrics:row.lyrics||'',version:row.version}):missing();
 }
 async function saveSongPick(env,data){
   const db=env.DB;
@@ -505,12 +510,13 @@ async function saveSongPick(env,data){
   if(!Number.isSafeInteger(id)||id<0||!Number.isSafeInteger(version)||version<0)return error('请重新打开推荐。');
   await db.prepare(`CREATE TABLE IF NOT EXISTS song_picks(
     id INTEGER PRIMARY KEY AUTOINCREMENT,version INTEGER NOT NULL,title TEXT NOT NULL,artist TEXT NOT NULL,
-    note TEXT NOT NULL,link TEXT NOT NULL,visible INTEGER NOT NULL,pinned INTEGER NOT NULL,updated TEXT NOT NULL)`).run();
+    note TEXT NOT NULL,link TEXT NOT NULL,visible INTEGER NOT NULL,pinned INTEGER NOT NULL,updated TEXT NOT NULL,lyrics TEXT NOT NULL DEFAULT '')`).run();
   if(action==='remove'&&id){
     const r=await db.prepare('DELETE FROM song_picks WHERE id=? AND version=?').bind(id,version).run();
     return r.meta.changes?json({ok:true}):conflict();
   }
   if(action!=='save')return error('无法识别的操作。');
+  if(data.lyrics!==undefined&&(typeof data.lyrics!=='string'||data.lyrics.length>50000))return error('歌词最多 50,000 字。');
   const fields=[];
   for(const [k,max] of [['title',120],['artist',120],['note',1200],['link',2048]]){
     const v=data[k]??'';
@@ -531,8 +537,14 @@ async function saveSongPick(env,data){
     fields[3]=u.href;
   }
   fields.push(Number(data.visible===true),Number(data.pinned===true),new Date().toISOString());
-  const row=id?await db.prepare('UPDATE song_picks SET version=version+1,title=?,artist=?,note=?,link=?,visible=?,pinned=?,updated=? WHERE id=? AND version=? RETURNING id').bind(...fields,id,version).first():
-    await db.prepare('INSERT INTO song_picks(version,title,artist,note,link,visible,pinned,updated) VALUES(1,?,?,?,?,?,?,?) RETURNING id').bind(...fields).first();
+  const columns=await db.prepare('PRAGMA table_info(song_picks)').all();
+  if(!columns.results.some(c=>c.name==='lyrics')){
+    try{await db.prepare("ALTER TABLE song_picks ADD COLUMN lyrics TEXT NOT NULL DEFAULT ''").run()}
+    catch(e){if(!/duplicate column name/i.test(e.message))throw e}
+  }
+  const lyrics=data.lyrics?.replace(/\r\n?/g,'\n').trim();
+  const row=id?await db.prepare('UPDATE song_picks SET version=version+1,title=?,artist=?,note=?,link=?,visible=?,pinned=?,updated=?,lyrics=COALESCE(?,lyrics) WHERE id=? AND version=? RETURNING id').bind(...fields,lyrics??null,id,version).first():
+    await db.prepare('INSERT INTO song_picks(version,title,artist,note,link,visible,pinned,updated,lyrics) VALUES(1,?,?,?,?,?,?,?,?) RETURNING id').bind(...fields,lyrics||'').first();
   return row?json(row):conflict();
 }
 export async function library(env,url,post,data){

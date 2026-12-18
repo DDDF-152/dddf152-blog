@@ -156,7 +156,7 @@ export async function onlinePage(request,env,url){
       return '<section class="listen-song" id="track-'+p.id+'"><div class="listen-number">'+(p.pinned?'★ ':'')+serial(i+1)+'</div>'+
         '<div class="listen-copy"><h2>'+esc(p.title)+'</h2><div class="listen-artist">'+esc(p.artist)+'</div>'+
         (p.note?'<p>'+esc(p.note)+'</p>':'')+'</div>'+
-        '<button type="button" class="listen-play" data-src="'+esc(p.link)+'" aria-label="播放 '+esc(p.title)+'" aria-pressed="false">▶ 播放</button></section>';
+        '<button type="button" class="listen-play" data-track="'+p.id+'" data-version="'+p.version+'" data-src="'+esc(p.link)+'" aria-label="播放 '+esc(p.title)+'" aria-pressed="false">▶ 播放</button></section>';
     }).join('');
     return response(html.replace(/<p class="listen-empty">[^<]*<\/p>/,()=>rows));
   }

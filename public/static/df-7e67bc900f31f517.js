@@ -2261,9 +2261,90 @@ function galaxy(signal){
   signal.addEventListener('abort',()=>{stop();ro.disconnect()},{once:true})
   filter();move()
 }
+function lyricPanel(audio,signal){
+  const box=$('#song-lyrics'),list=$('#lyric-lines'),mode=$('#lyric-mode')
+  if(!box)return ()=>{}
+  let lines=[],active=-1,pending,holdUntil=0
+  const reduced=matchMedia('(prefers-reduced-motion:reduce)')
+  function parse(raw){
+    const offset=Number(raw.match(/\[offset:\s*([+-]?\d{1,8})\s*\]/i)?.[1]||0)
+    const grouped=new Map()
+    for(const line of raw.split(/\r?\n/)){
+      const prefix=line.match(/^\s*((?:\[\d{1,3}:[0-5]?\d(?:[.:]\d{1,3})?\]\s*)+)/)
+      if(!prefix)continue
+      const value=line.slice(prefix[0].length).replace(/<\d{1,3}:\d{1,2}\.\d{1,3}>/g,'').trim()
+      if(!value)continue
+      for(const stamp of prefix[1].matchAll(/\[(\d+):(\d+)(?:[.:](\d+))?\]/g)){
+        const at=Math.max(0,(+stamp[1]*60+ +stamp[2])*1000+Number((stamp[3]||'').padEnd(3,'0'))-offset)
+        if(!grouped.has(at))grouped.set(at,[])
+        grouped.get(at).push(value)
+      }
+    }
+    return Array.from(grouped,([at,text])=>({at,text:text.join('\n')})).sort((a,b)=>a.at-b.at)
+  }
+  function follow(force=false){
+    if(!lines.length||!box.open)return
+    const ms=Math.round(audio.currentTime*1000)
+    let lo=0,hi=lines.length
+    while(lo<hi){
+      const mid=(lo+hi)>>1
+      if(lines[mid].at<=ms)lo=mid+1;else hi=mid
+    }
+    if(active===lo-1&&!force)return
+    lines[active]?.node.removeAttribute('aria-current')
+    active=lo-1
+    const node=lines[active]?.node
+    node?.setAttribute('aria-current','true')
+    if(!force&&Date.now()<holdUntil)return
+    list.scrollTo({top:node?node.offsetTop-(list.clientHeight-node.offsetHeight)/2:0,behavior:force||reduced.matches?'instant':'smooth'})
+  }
+  for(const name of ['wheel','touchstart','keydown'])list.addEventListener(name,()=>{holdUntil=Date.now()+4500},{signal,passive:true})
+  audio.addEventListener('timeupdate',()=>follow(),{signal})
+  audio.addEventListener('seeked',()=>follow(true),{signal})
+  box.ontoggle=()=>follow(true)
+  signal.addEventListener('abort',()=>pending?.abort(),{once:true})
+  return async function load(button){
+    pending?.abort()
+    const ctrl=pending=new AbortController()
+    lines=[];active=-1;holdUntil=0;list.scrollTop=0
+    box.hidden=false;mode.textContent='读取中…';list.replaceChildren()
+    try{
+      const res=await fetch('/api/listening/lyrics/'+button.dataset.track,{signal:ctrl.signal})
+      if(!res.ok)throw Error()
+      const {lyrics,version}=await res.json()
+      if(ctrl.signal.aborted)return
+      if(String(version)!==button.dataset.version){mode.textContent='曲目已更新，请刷新页面';return}
+      if(!lyrics.trim()){mode.textContent='暂无歌词';return}
+      const parsed=parse(lyrics)
+      if(!parsed.length||parsed.length>2500){
+        mode.textContent='纯文本';list.textContent=lyrics;return
+      }
+      lines=parsed
+      mode.textContent='同步 · 点击歌词跳转'
+      const frag=document.createDocumentFragment()
+      for(const row of lines){
+        const node=row.node=el('button',row.text)
+        node.type='button'
+        node.onclick=()=>{
+          if(!Number.isFinite(audio.duration))return
+          holdUntil=0;audio.currentTime=Math.min(row.at/1000,audio.duration)
+          follow(true)
+        }
+        frag.append(node)
+      }
+      list.append(frag);follow(true)
+    }catch{
+      if(ctrl.signal.aborted)return
+      mode.textContent='加载失败'
+      list.replaceChildren(buttonRetry())
+      function buttonRetry(){const b=el('button','重新加载歌词');b.type='button';b.onclick=()=>load(button);return b}
+    }
+  }
+}
 function listening(signal){
   const audio=$('#listen-audio')
   if(!audio)return
+  const showLyrics=lyricPanel(audio,signal)
   const rows=all('.listen-song'),deck=$('.player-deck'),hero=$('.listen-head')
   const state=$('#listen-state'),query=$('#listen-find')
   const buttons=rows.map(row=>row.querySelector('.listen-play'))
@@ -2295,6 +2376,7 @@ function listening(signal){
       $('#track-name').textContent=rows[i].querySelector('h2').textContent
       $('#track-artist').textContent=rows[i].querySelector('.listen-artist').textContent
       audio.src=buttons[i].dataset.src
+      showLyrics(buttons[i])
     }
     state.textContent='正在缓冲…'
     try{await audio.play()}catch(e){

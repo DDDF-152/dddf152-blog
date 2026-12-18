@@ -772,4 +772,4 @@ document.querySelector('#logout').onclick=()=>{
   for(const id of ['inbox','people','posts'])byId(id).replaceChildren();
   note.textContent='已退出。';
 };
-</script><script src="/static/control.js?v=music1"></script><script src="/static/desk.js?v=library1"></script></html>`;
+</script><script src="/static/control.js?v=lyrics1"></script><script src="/static/desk.js?v=library1"></script></html>`;

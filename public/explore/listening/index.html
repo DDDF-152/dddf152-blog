@@ -28,7 +28,7 @@
 
 
 
-<link rel="stylesheet" data-folio media="all" href="/static/df-58627e5a2fb69251.css"><script defer src="/static/df-29ed9baf764c9ae3.js" data-online></script></head>
+<link rel="stylesheet" data-folio media="all" href="/static/df-ac5788c907af08f0.css"><script defer src="/static/df-7e67bc900f31f517.js" data-online></script></head>
 <body>
 <header><div class="wrap bar">
 <a class="brand" href="/">
@@ -63,6 +63,8 @@
 <div class="now-playing"><small>NOW PLAYING</small><strong id="track-name"></strong><span id="track-artist"></span></div>
 <div class="transport"><button type="button" id="listen-prev" aria-label="上一首">◀</button><audio controls preload="none" id="listen-audio" aria-label="音乐播放器"></audio><button type="button" id="listen-next" aria-label="下一首">▶</button></div>
 <small role="status" id="listen-state"></small>
+<details id="song-lyrics" hidden open><summary>歌词　<small id="lyric-mode"></small></summary>
+<div id="lyric-lines" tabindex="0" role="region" aria-label="当前歌曲歌词"></div></details>
 </div>
 <div class="listen-bar"><label>曲目检索　<input id="listen-find" type="search" placeholder="歌名、歌手或推荐语" maxlength="100"></label><output id="listen-count"></output></div>
 <div id="listen-list"><p class="listen-empty">还没有公开的推荐曲目。</p></div>

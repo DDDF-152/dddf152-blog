@@ -1,7 +1,7 @@
 import {musicStudio,musicUpload,listeningFile} from './music.mjs';
 import topics from './topics.mjs';
 import {adminPage} from './moderate.mjs';
-import {snapshot,due,library,deskLog,siteSettings,editionStudio,labMonth,photoStudio,studio,uploadImage,uploadedImage,combinedArticles,hasLive} from './writer.mjs';
+import {songLyrics,snapshot,due,library,deskLog,siteSettings,editionStudio,labMonth,photoStudio,studio,uploadImage,uploadedImage,combinedArticles,hasLive} from './writer.mjs';
 import {onlinePage} from './pages.mjs';
 import {sync,articles,serveImage,flush,deliver,dashboard,userStatement,exportBackup} from './platform.mjs';
 import {rssFeed,sitemapXml} from './feeds.mjs';
@@ -75,6 +75,8 @@ async function handle(request,env){
     if(path==='/'||/^\/(read|lab|explore)\//.test(path)||path==='/archive/'||path.startsWith('/article/'))return onlinePage(request,env,url);
     return serveImage(request,env);
   }
+  const lyricRoute=/^\/api\/listening\/lyrics\/(\d+)$/.exec(path);
+  if(lyricRoute&&request.method==='GET')return songLyrics(db,Number(lyricRoute[1]));
   if(path.startsWith('/api/listening/')&&['GET','HEAD'].includes(request.method))return listeningFile(request,env,path);
   if(path==='/api/site'&&request.method==='GET')return siteSettings(env,false);
   if(path.startsWith('/api/images/')&&['GET','HEAD'].includes(request.method))
