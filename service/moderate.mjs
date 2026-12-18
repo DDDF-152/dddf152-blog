@@ -65,7 +65,7 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 #sample-icon{width:16px;height:16px}#sample-avatar{width:46px;height:46px;object-fit:cover;border-radius:50%}
 @media(max-width:690px){.site-files,.site-grid{grid-template-columns:minmax(0,1fr)}}
 #studio .meta-row.tags-only{display:block}#studio .tags-only #keywords{width:100%}
-</style><link rel="stylesheet" href="/static/desk.css"><link rel="stylesheet" href="/static/control.css?v=1">
+</style><link rel="stylesheet" href="/static/desk.css"><link rel="stylesheet" href="/static/control.css?v=library1">
 <div class="label">DDDF152　 /　 JOURNAL</div>
 <h1>写作与站点管理</h1>
 <form id="auth"><input type="password" placeholder="管理口令" aria-label="管理口令" required autocomplete="off">
@@ -74,7 +74,7 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <small>口令只在此页面使用。公开后的回复会随评论一起显示。</small>
 <div id="panel" hidden>
 <nav id="control-nav"><b>DF / CONTROL</b>
-<a href="#insights">概览与统计</a><a href="#studio">写作与稿件</a><a href="#site-settings">站点与布局</a><a href="#photos">照片墙</a><a href="#media-library">图片资源</a><a href="#edition">每日选刊</a><a href="#moderation">互动审核</a><a href="#vault">备份与文集</a><a href="#quota-box">用量</a></nav>
+<a href="#insights">概览与统计</a><a href="#studio">写作与稿件</a><a href="#article-library" id="library-link">历史文章</a><a href="#site-settings">站点与布局</a><a href="#photos">照片墙</a><a href="#media-library">图片资源</a><a href="#edition">每日选刊</a><a href="#moderation">互动审核</a><a href="#vault">备份与文集</a><a href="#quota-box">用量</a></nav>
 <details id="insights"><summary>创作概览　/　访问分析与私信</summary><div id="dashboard-data"></div></details>
 <details id="vault"><summary>数据备份　/　恢复草稿与年度文集</summary><div id="vault-body"></div></details>
 <details id="media-library"><summary>图片资源　/　使用位置与回收站</summary><div id="media-body"></div></details>
@@ -131,6 +131,18 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <div class="studio-top"><div><div class="label">01 / WRITING</div><h2>我的创作</h2></div>
 <button id="compose">＋ 写文章</button></div>
 <div id="desk-list">
+<details id="article-library">
+<summary>历史文章 <small id="library-count"></small></summary>
+<div class="library-tools">
+<input id="library-search" type="search" placeholder="搜标题、标签、专题或编号" aria-label="搜索历史文章">
+<select id="library-year" aria-label="发表年份"><option value="">全部年份</option></select>
+<select id="library-status" aria-label="稿件状态"><option value="">全部状态</option><option value="editing">有修改稿</option><option value="scheduled">定时更新</option><option value="live">无修改稿</option></select>
+<select id="library-sort" aria-label="文章顺序"><option value="new">发表从新到旧</option><option value="old">发表从旧到新</option><option value="edited">最近编辑</option></select>
+</div>
+<div class="studio-top"><small id="library-info" role="status"></small><button id="reload-articles" class="subtle">刷新列表</button></div>
+<ol id="library-results"></ol>
+<div class="studio-top" id="library-pages" hidden><button class="secondary" id="library-prev">上一页</button><small id="library-page"></small><button class="secondary" id="library-next">下一页</button></div>
+</details>
 <div class="label">EXPLORE　/　探索管理</div>
 <div id="channels">
 <button data-create="moment">＋ 发动态</button>
@@ -147,6 +159,8 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <ul id="manuscripts"></ul></div>
 <section id="workspace" hidden>
 <div class="studio-top"><button class="subtle" id="back">← 创作列表</button><small id="state"></small></div>
+<div class="studio-top" id="revision-bar" hidden><small id="revision-info"></small><button id="history-open" class="secondary">历史版本与对比</button></div>
+<div id="versions" hidden></div>
 <label>发布到 <select id="channel"><option value="article">文章</option><option value="moment">动态</option><option value="daily" hidden>往期选刊</option><option value="projects">项目</option><option value="friends">友链</option></select></label>
 <label id="lab-field"><input id="in-lab" type="checkbox" checked>收录到灵境</label>
 <label id="issue-field" hidden>往期选刊日期 <input type="date" id="issue"></label>
@@ -171,7 +185,7 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <div id="editor-grid"><textarea id="markdown" autocomplete="off" placeholder="从这里开始写作… 支持 Markdown 和粘贴图片。" aria-label="Markdown 正文" maxlength="60000"></textarea>
 <div id="proof" hidden></div></div>
 <div class="studio-top"><small id="count"></small><small>图片 ≤ 5 MB · 自动保存不会公开</small></div>
-<details id="schedule-box"><summary>定时发布 / 时间胶囊 / 历史版本</summary><label>按本机时区选择<input id="release-at" type="datetime-local"></label><button id="schedule-save">保存定时稿</button><button id="history-open" class="secondary">历史版本</button><small>每 15 分钟检查一次。再次手动保存普通草稿会取消定时。</small><div id="versions"></div></details><div class="paper-actions"><button id="publish">公开发布</button><button id="save" class="secondary">保存草稿</button>
+<details id="schedule-box"><summary>定时发布 / 时间胶囊</summary><label>按本机时区选择<input id="release-at" type="datetime-local"></label><button id="schedule-save">保存定时稿</button><small>每 15 分钟检查一次。再次手动保存普通草稿会取消定时。</small></details><div class="paper-actions"><button id="publish">公开发布</button><button id="save" class="secondary">保存草稿</button>
 <a id="visit" target="_blank" rel="noopener" hidden>查看原文 ↗</a><button id="withdraw" class="subtle">撤回</button><button id="remove" class="subtle">删除</button></div>
 </section>
 <p id="writing-note" role="status"></p>
@@ -757,4 +771,4 @@ document.querySelector('#logout').onclick=()=>{
   for(const id of ['inbox','people','posts'])byId(id).replaceChildren();
   note.textContent='已退出。';
 };
-</script><script src="/static/control.js?v=1"></script><script src="/static/desk.js?v=moment2"></script></html>`;
+</script><script src="/static/control.js?v=1"></script><script src="/static/desk.js?v=library1"></script></html>`;

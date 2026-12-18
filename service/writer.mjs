@@ -271,7 +271,7 @@ function fields(data){
 }
 function unpack(row){
   return {...JSON.parse(row.draft),id:row.id+OFFSET,version:row.version,published:row.published,
-    modified:row.live_version!==row.version,updated:row.updated};
+    liveVersion:row.live_version,modified:row.live_version!==row.version,updated:row.updated};
 }
 export async function studio(env,url,post,data){
   const db=env.DB;
@@ -464,6 +464,18 @@ async function ensureVersions(db){
     INSERT OR IGNORE INTO draft_versions VALUES(OLD.id,OLD.version,OLD.updated,OLD.draft);
     DELETE FROM draft_versions WHERE post=OLD.id AND version<=OLD.version-30;
   END`).run();
+  // Keep published source separately so automatic draft saves cannot evict it.
+  await db.prepare('CREATE TABLE IF NOT EXISTS article_releases(post INTEGER,version INTEGER,updated TEXT,draft TEXT,PRIMARY KEY(post,version))').run();
+  await db.prepare(`CREATE TRIGGER IF NOT EXISTS remember_article BEFORE UPDATE ON online_posts
+    WHEN OLD.live_version IS NOT NULL AND COALESCE(json_extract(OLD.live,'$.kind'),'article')='article'
+    BEGIN
+      INSERT OR IGNORE INTO article_releases(post,version,updated,draft)
+      SELECT OLD.id,OLD.version,OLD.updated,OLD.draft WHERE OLD.version=OLD.live_version
+      UNION ALL SELECT post,version,updated,draft FROM draft_versions WHERE post=OLD.id AND version=OLD.live_version;
+      DELETE FROM article_releases WHERE post=OLD.id AND version NOT IN
+        (SELECT version FROM article_releases WHERE post=OLD.id ORDER BY version DESC LIMIT 10);
+    END`).run();
+  await db.prepare('CREATE TRIGGER IF NOT EXISTS remove_article_releases AFTER DELETE ON online_posts BEGIN DELETE FROM article_releases WHERE post=OLD.id; END').run();
   await db.prepare('CREATE TRIGGER IF NOT EXISTS clear_revisions AFTER DELETE ON online_posts BEGIN DELETE FROM draft_versions WHERE post=OLD.id; END').run();
 }
 export async function due(env){
@@ -491,11 +503,24 @@ export async function library(env,url,post,data){
     if(url.searchParams.has('slot'))return getSnapshot(env,url.searchParams.get('slot'));
     return json({items:await optional(db,'SELECT slot,stamp,size FROM df_snapshots ORDER BY stamp DESC')});
   }
+  if(mode==='articles'){
+    const rows=await optional(db,`SELECT id,version,updated,published,live_version,
+      json_extract(live,'$.title') title,json_extract(live,'$.category') category,
+      json_extract(live,'$.tags') labels,json_extract(live,'$.series') series,
+      json_extract(draft,'$.title') working,json_extract(draft,'$.tags') keywords,
+      json_extract(draft,'$.releaseAt') releaseAt
+      FROM online_posts WHERE live IS NOT NULL AND COALESCE(json_extract(live,'$.kind'),'article')='article'
+      ORDER BY published DESC,id DESC`);
+    return json({items:rows.map(({id,labels,...row})=>({...row,id:id+OFFSET,tags:JSON.parse(labels||'[]')}))});
+  }
   if(mode==='history'){
     const id=Number(url.searchParams.get('id'));
     if(!onlineId(id))return error('请先保存稿件。');
     const rows=await optional(db,'SELECT * FROM draft_versions WHERE post=? ORDER BY version DESC LIMIT 30',id-OFFSET);
-    return json({items:rows.map(r=>({...r,draft:JSON.parse(r.draft)}))});
+    const versions=await optional(db,'SELECT * FROM article_releases WHERE post=? ORDER BY version DESC LIMIT 10',id-OFFSET);
+    const released=new Set(versions.map(r=>r.version));
+    const decode=r=>({...r,draft:JSON.parse(r.draft),released:released.has(r.version)});
+    return json({items:rows.map(decode),releases:versions.filter(v=>!rows.some(r=>r.version===v.version)).map(decode)});
   }
   if(mode==='media'){
     const list=await optional(db,"SELECT key,size,updated FROM r2_objects WHERE key LIKE 'writing/%' ORDER BY updated DESC");
@@ -529,7 +554,7 @@ export async function library(env,url,post,data){
   }
   if(mode==='export'){
     const tables={};
-    for(const name of ['online_posts','draft_versions','wall_photos','wall_cards','site_profile','messages','reactions','edition_picks','edition_notes','edition_art','media_labels','inbox_private','reader_votes','photo_info','guest_meta']){
+    for(const name of ['online_posts','draft_versions','article_releases','wall_photos','wall_cards','site_profile','messages','reactions','edition_picks','edition_notes','edition_art','media_labels','inbox_private','reader_votes','photo_info','guest_meta']){
       tables[name]=await optional(db,'SELECT * FROM '+name);
     }
     return json({format:'DF-152/1',created:new Date().toISOString(),tables});

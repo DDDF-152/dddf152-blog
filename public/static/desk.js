@@ -73,24 +73,53 @@ const desk=(()=>{
     if(!$('release-at').value){feedback('请先选择发布时间。',true);return}
     save('schedule')
   }
-  $('history-open').onclick=()=>task(async()=>{
+  function compareVersion(old,now){
+    const fields={title:'标题',subtitle:'副标题',tags:'标签',category:'分类',kind:'栏目',summary:'摘要',cover:'封面',series:'专题',position:'顺序',pin:'置顶',fragment:'思想切片',related:'关联',changeNote:'修订说明',inLab:'灵境',link:'链接',mood:'心情',stage:'状态',issue:'期次'}
+    const lines=[]
+    for(const [key,label] of Object.entries(fields)){
+      const before=String(old[key]??''),after=String(now[key]??'')
+      if(before!==after)lines.push('− '+label+'　'+(before||'空'),'+ '+label+'　'+(after||'空'))
+    }
+    const a=old.body.split('\n'),b=now.body.split('\n')
+    let start=0,endA=a.length,endB=b.length
+    while(start<endA&&start<endB&&a[start]===b[start])start++
+    while(endA>start&&endB>start&&a[endA-1]===b[endB-1]){endA--;endB--}
+    if(endA>start||endB>start){
+      lines.push('正文变动范围 · 从第 '+(start+1)+' 行开始')
+      for(let j=start;j<endA;j++)lines.push('− '+a[j])
+      for(let j=start;j<endB;j++)lines.push('+ '+b[j])
+    }
+    return lines.join('\n')||'与当前编辑内容一致。'
+  }
+  async function showVersions(){
     if(!current.id)throw Error('请先保存这篇稿件。')
-    const {items}=await control.library('history&id='+current.id)
-    const host=$('versions')
-    host.replaceChildren(el('p',items.length?'最近 30 个版本。载入只会更改编辑器，保存后才写入数据库。':'暂无更早版本。'))
-    for(const r of items){
-      const d=el('details',''),summary=el('summary','V'+r.version+'　'+new Date(r.updated).toLocaleString()+'　'+r.draft.title)
-      const old=r.draft.body.split('\n'),now=body.value.split('\n')
-      const diff=el('pre',[...old.filter(x=>!now.includes(x)).map(x=>'− '+x),...now.filter(x=>!old.includes(x)).map(x=>'+ '+x)].join('\n')||'没有增删行')
+    const {items,releases=[]}=await control.library('history&id='+current.id)
+    const host=$('versions'),close=el('button','收起记录')
+    host.hidden=false;close.className='subtle';close.onclick=()=>{host.hidden=true}
+    const rows=[...items,...releases].sort((a,b)=>b.version-a.version)
+    const info=el('p',rows.length?'保留最近 30 次修改，另存最近 10 个发布版本。载入后请核对内容，再保存或发布。':'暂无更早记录。首次修改后，上一版会保存在这里。')
+    host.replaceChildren(close,info)
+    if(current.modified&&current.published&&!rows.some(r=>r.version===current.liveVersion))
+      host.append(el('p','未找到当前公开版的 Markdown 源稿，可点「查看原文」核对线上内容。'))
+    for(const r of rows){
+      const d=el('details',''),state=r.version===current.liveVersion?'线上版本':r.released?'曾发布':'历史稿'
+      const summary=el('summary','V'+r.version+'　'+state+'　'+new Date(r.updated).toLocaleString('zh-CN')+'　'+(kindOf(r.draft)==='moment'?r.draft.tags:r.draft.title))
+      const diff=el('pre',''),source=el('details','')
+      source.append(el('summary','查看当时的完整正文'))
+      source.ontoggle=()=>{if(source.open&&source.childElementCount===1)source.append(el('pre',r.draft.body))}
+      d.ontoggle=()=>{if(d.open)diff.textContent=compareVersion(r.draft,capture())}
       const restore=el('button','将此版本载入编辑器')
       restore.onclick=()=>{
         if(!leave())return
-        edit({...current,...r.draft,releaseAt:''},true);dirty=true;count()
-        feedback('请核对历史版本后手动保存。')
+        const latest=current
+        edit({...latest,...r.draft,releaseAt:latest.releaseAt||''},true);dirty=true;revision++;count()
+        feedback('已载入 V'+r.version+'，还未保存。请核对后保存修改稿或发布更新。')
       }
-      d.append(summary,el('p','相对当前稿的行差异'),diff,el('pre',r.draft.body),restore);host.append(d)
+      d.append(summary,el('small','− 历史版本　 /　 + 当前编辑内容'),diff,source,restore);host.append(d)
     }
-  })
+    host.scrollIntoView({block:'nearest'})
+  }
+  $('history-open').onclick=()=>task(showVersions)
   $('insert-note').onclick=()=>{
     const id=1+Math.max(0,...[...body.value.matchAll(/\[\^(\d{1,4})\]/g)].map(m=>+m[1]))
     insert('[^'+id+']')
@@ -176,7 +205,7 @@ const desk=(()=>{
   }
   function release(){
     document.querySelector('.rich-dialog')?.remove();generation++;clearTimeout(autoTimer);clearTimeout(localTimer);clearTimeout(proofTimer)
-    $('versions').replaceChildren();work.classList.remove('focus-desk')
+    $('versions').replaceChildren();$('versions').hidden=true;work.classList.remove('focus-desk')
     for(const k of extraKeys)$(k).value=''
     $('release-at').value='';$('pin').checked=false
     side=false;$('editor-grid').classList.remove('split');$('split-live').textContent='双栏预览'
@@ -184,6 +213,7 @@ const desk=(()=>{
     objects.clear();proof.replaceChildren();$('cover-view').removeAttribute('src');
   }
   function reset(){
+    fromLibrary=false
     release();$('tag-options').replaceChildren();items=[];selectedPosts.clear();current={};cover='';dirty=false;busy=false;
     for(const input of [title,body,tags,summary,picker])input.value='';
     $('manuscripts').replaceChildren();work.hidden=true;$('desk-list').hidden=false;
@@ -222,6 +252,86 @@ const desk=(()=>{
   $('in-lab').onchange=link.oninput=issue.oninput=change;
   filter.onchange=()=>{selectedPosts.clear();renderList()};
   for(const button of document.querySelectorAll('[data-create]'))button.onclick=()=>{edit({kind:button.dataset.create});(channel.value==='moment'?body:title).focus()};
+  const archive=$('article-library'),results=$('library-results'),year=$('library-year')
+  let archiveRows=[],page=0,ticket=0,fromLibrary=false
+  const dateLabel=t=>new Date(Date.parse(t)+28800000).toISOString().slice(0,10)
+  const genres={essay:'长文',book:'读书',life:'随笔',literature:'文学',thought:'哲思',people:'人物',cinema:'映像'}
+  function renderArchive(){
+    const term=$('library-search').value.trim().toLowerCase().replace(/^#/,'')
+    const sort=$('library-sort').value,mode=$('library-status').value
+    const found=archiveRows.filter(p=>{
+      const edited=p.live_version!==p.version
+      if(mode==='editing'&&!edited||mode==='live'&&edited||mode==='scheduled'&&!p.releaseAt)return false
+      if(year.value&&!dateLabel(p.published).startsWith(year.value))return false
+      return !term||[p.title,p.working,p.series,p.keywords,...p.tags,p.id,genres[p.category]].some(t=>String(t??'').toLowerCase().includes(term))
+    })
+    if(sort==='old')found.reverse()
+    if(sort==='edited')found.sort((a,b)=>Date.parse(b.updated)-Date.parse(a.updated))
+    const size=10,pages=Math.ceil(found.length/size)
+    page=Math.max(0,Math.min(page,pages-1))
+    $('library-pages').hidden=pages<=1
+    $('library-page').textContent=(page+1)+' / '+pages
+    $('library-prev').disabled=!page;$('library-next').disabled=page+1>=pages
+    $('library-info').textContent=!archiveRows.length?'还没有已发布的文章。':!found.length?'没有匹配的文章，请调整筛选条件。':'找到 '+found.length+' 篇 · 仅显示已发布文章'
+    results.replaceChildren()
+    for(const p of found.slice(page*size,(page+1)*size)){
+      const li=el('li',''),copy=el('div',''),tools=el('div','')
+      const state=p.releaseAt?'定时更新':p.version!==p.live_version?'有修改稿':'已发布'
+      const info=el('small',dateLabel(p.published)+'　/　'+(genres[p.category]||'文章')+'　·　'+state)
+      const name=el('button',p.title),open=el('button',state==='已发布'?'编辑':'继续编辑')
+      name.className='open-post'
+      const link=el('a','查看原文 ↗');link.href='/article/'+p.id+'/';link.target='_blank';link.rel='noopener'
+      const versions=el('button','版本记录');versions.className='secondary'
+      function enter(history){
+        task(async()=>{
+          const post=await api(undefined,'?id='+p.id)
+          fromLibrary=true
+          edit(post)
+          if(history)await showVersions()
+        })
+      }
+      name.onclick=open.onclick=()=>enter(false)
+      versions.onclick=()=>enter(true)
+      copy.append(info,name)
+      if(p.working&&p.working!==p.title)copy.append(el('small','修改稿 · '+p.working))
+      copy.append(el('small',[p.series,...p.tags.map(t=>'#'+t),'最近编辑 '+dateLabel(p.updated)].filter(Boolean).join('　')))
+      tools.append(link,versions,open);li.append(copy,tools);results.append(li)
+    }
+  }
+  async function refreshArchive(){
+    const seq=++ticket
+    $('library-info').textContent='正在读取历史文章…'
+    try{
+      const data=await control.library('articles')
+      if(ticket!==seq)return
+      archiveRows=data.items
+      const prev=year.value,years=[...new Set(archiveRows.map(p=>dateLabel(p.published).slice(0,4)))]
+      year.replaceChildren(new Option('全部年份',''),...years.map(y=>new Option(y+' 年',y)))
+      year.value=years.includes(prev)?prev:''
+      $('library-count').textContent=' / '+archiveRows.length+' 篇'
+      renderArchive()
+    }catch(e){if(ticket===seq)$('library-info').textContent='加载失败，请刷新。'+e.message}
+  }
+  archive.ontoggle=()=>{if(archive.open)refreshArchive()}
+  $('reload-articles').onclick=refreshArchive
+  $('library-link').onclick=e=>{
+    e.preventDefault()
+    if(!work.hidden){
+      if(!leave())return
+      reset();load()
+    }
+    if(archive.open)refreshArchive();else archive.open=true
+    archive.scrollIntoView({block:'start'})
+  }
+  for(const k of ['search','year','status','sort'])$('library-'+k).oninput=()=>{page=0;renderArchive()}
+  for(const k of ['prev','next'])$('library-'+k).onclick=()=>{page+=k==='prev'?-1:1;renderArchive();archive.scrollIntoView()}
+  function resetArchive(){
+    ticket++;fromLibrary=false;archiveRows=[];results.replaceChildren()
+    $('library-info').textContent='';$('library-count').textContent=''
+    archive.open=false;page=0
+    year.replaceChildren(new Option('全部年份',''))
+    $('library-search').value='';$('library-status').value='';$('library-sort').value='new'
+  }
   const matches=p=>(!filter.value||kindOf(p)===filter.value)&&(scope==='all'||(scope==='live'?p.published:!p.published||p.modified));
   const label=p=>p.releaseAt?'定时 · '+new Date(p.releaseAt).toLocaleString():p.published?(p.modified?'已发布 · 有修改稿':'已发布'):'草稿';
   function syncPostBatch(visible){
@@ -269,6 +379,7 @@ const desk=(()=>{
       const r=await api({action:'batch',op,ids});
       selectedPosts.clear();
       await load();
+      if(archive.open)refreshArchive()
       feedback('批量'+(op==='delete'?'删除':'撤回')+'完成：共处理 '+r.affected+' 篇。');
     });
   }
@@ -325,6 +436,11 @@ const desk=(()=>{
   function update(p){
     if(p.autoTitle)title.value='';
     current=p;dirty=false;count();
+    $('revision-bar').hidden=!p.id
+    $('versions').hidden=true
+    $('revision-info').textContent=p.id?((p.published?'首发于 '+dateLabel(p.published)+' · 线上 V'+p.liveVersion+'　/　':'')+'当前 V'+p.version+(p.published&&p.modified?' · 修改尚未公开':'')):''
+    $('back').textContent=fromLibrary?'← 历史文章':'← 创作列表'
+    $('save').textContent=p.published?'保存修改稿':'保存草稿'
     $('state').textContent=p.id?label(p)+' · '+new Date(p.updated).toLocaleString('zh-CN'):channel.value==='moment'?'新动态':'新文章';
     $('remove').hidden=!p.id;$('withdraw').hidden=$('visit').hidden=!p.published;
     $('publish').textContent=p.published?'发布更新':channel.value==='moment'?'发布动态':'公开发布';
@@ -344,7 +460,13 @@ const desk=(()=>{
     fields();drawCover();update(p);if(!loaded)recover();$('studio').scrollIntoView({block:'start'});
   }
   $('compose').onclick=()=>{edit();title.focus()};
-  $('back').onclick=()=>{if(leave()){reset();load()}};
+  $('back').onclick=()=>{
+    if(!leave())return
+    const returning=fromLibrary
+    reset();load()
+    if(archive.open)refreshArchive()
+    if(returning)archive.scrollIntoView({block:'start'})
+  };
   function save(action){
     if(action==='draft'&&current.releaseAt&&!confirm('改存普通草稿将取消当前的定时发布，是否继续？'))return
     if(action==='delete'&&!confirm('确定删除「'+(kindOf(current)==='moment'?'这条动态':current.title||'未命名草稿')+'」及其修改稿？删除后无法在后台恢复。'))return;
@@ -356,7 +478,7 @@ const desk=(()=>{
       const p=await api({action,...capture(),releaseAt:action==='schedule'?new Date($('release-at').value).toISOString():''})
       clean()
       if(action!=='schedule')$('release-at').value=''
-      if(p.deleted){reset();feedback('文章已删除。');await load();return}
+      if(p.deleted){reset();if(archive.open)refreshArchive();feedback('文章已删除。');await load();return}
       update(p);
       feedback(action==='schedule'?'已定时，将在设定时间后的下一次例行检查发布。':action==='publish'?'已发布。点击「查看原文」即可阅读。':action==='withdraw'?'已撤回并保留草稿。':
         p.published?'已保存修改稿，读者仍看到上次发布的版本。':'草稿已保存，仅管理员可见。');
@@ -417,5 +539,5 @@ const desk=(()=>{
   $('image-pick').onclick=()=>{coverUpload=false;picker.click()};
   picker.onchange=()=>{upload(picker.files[0],coverUpload);picker.value=''};
   body.onpaste=e=>{const file=e.clipboardData?.files[0];if(file?.type.startsWith('image/')){e.preventDefault();upload(file,false)}};
-  return {reset,leave,load};
+  return {reset(){resetArchive();reset()},leave,load};
 })();
