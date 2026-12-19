@@ -431,6 +431,7 @@ if(document.querySelector('script[data-online]')){
       {title: '动态 · 随手记录', meta: 'NAV // 01', search: '动态 说说 杂谈 moment chatter', run: () => go('/read/moment/')},
       {title: '每日选刊', meta: 'NAV // 02', search: '每日 选刊 daily', run: () => go('/read/daily/')},
       {title: '照片墙', meta: 'NAV // 03', search: '照片墙 摄影 图库 photowall photo', run: () => go('/explore/photowall/')},
+      {title: '日记星图', meta: 'NAV // 10', search: '日记 星图 diary', run: () => go('/explore/diary/')},
       {title: '音乐推荐', meta: 'NAV // 09', search: '音乐 推荐 歌曲 播放 music listening', run: () => go('/explore/listening/')},
       {title: '项目清单', meta: 'NAV // 04', search: '项目 作品 projects', run: () => go('/explore/projects/')},
       {title: '友链', meta: 'NAV // 05', search: '友链 朋友 friends', run: () => go('/explore/friends/')},
@@ -2487,6 +2488,226 @@ window.blogPage(signal=>{
 })()
 
 ;
+(()=>{
+'use strict'
+function node(tag,cls,text){
+  const n=document.createElement(tag)
+  if(cls)n.className=cls
+  if(text!==undefined)n.textContent=text
+  return n
+}
+function button(text,fn,cls=''){
+  const b=node('button',cls,text);b.type='button';b.onclick=fn;return b
+}
+const stamp=d=>d.replaceAll('-','.')
+const today=()=>new Date(Date.now()+28800000).toISOString().slice(0,10)
+function mountDiary(host,signal,manage){
+  const owner=!!manage
+  async function read(id){
+    if(owner)return manage(id)
+    const r=await fetch('/api/diary'+(id?'?id='+encodeURIComponent(id):''),{signal,cache:'no-store'})
+    if(!r.ok)throw Error(r.status===404?'日记已转为私密或已移除。':'暂时无法读取日记，请重试。')
+    return r.json()
+  }
+  const root=node('div','dy'),sky=node('div','dy-sky'),head=node('div','dy-head')
+  const count=node('small','dy-count','…'),tip=node('div','dy-hint')
+  const map=node('div','dy-map'),field=node('div','dy-field'),bar=node('div','dy-bar')
+  const list=node('div','dy-grid'),status=node('p','dy-status'),query=node('input','dy-search')
+  const dialog=node('dialog','dy-dialog')
+  status.setAttribute('role','status')
+  head.append(node('span','','10　/　DIARY　·　152 Hz'),node(owner?'h2':'h1','',owner?'我的日记':'日记星图'),count)
+  map.append(field);sky.append(head,map,tip)
+  query.type='search';query.placeholder='搜索日期、标题、心情或开头';query.setAttribute('aria-label','搜索日记')
+  const refresh=button('刷新',reload,'dy-small')
+  if(owner){
+    const link=node('a','dy-link','访客星图 ↗')
+    link.href='/explore/diary/';link.target='_blank';link.rel='noopener'
+    bar.append(button('＋ 写日记',()=>edit(), 'dy-primary'),link)
+  }
+  bar.append(query,refresh)
+  root.append(sky,bar,status,list,dialog);host.replaceChildren(root)
+  let items=[],points=[],cards=[],selected='',seq=0,opening=0,dirty=false,busy=false,frame=0
+  const label=p=>stamp(p.day)+(p.title?' · '+p.title:'')+(p.mood?' · '+p.mood:'')
+  const resetTip=()=>{tip.textContent=items.length?'选择一颗星，读那天的日记。':owner?'写下第一篇日记，点亮第一颗星。':'还没有公开的日记。'}
+  function highlight(i){
+    if(selected!==''){
+      points[selected]?.classList.remove('dy-hot')
+      cards[selected]?.classList.remove('dy-hot')
+    }
+    selected=i
+    if(i===''){resetTip();return}
+    points[i]?.classList.add('dy-hot')
+    cards[i]?.classList.add('dy-hot')
+    tip.textContent=label(items[i])
+  }
+  function bind(n,i){
+    n.onpointerenter=n.onfocus=()=>highlight(i)
+    n.onpointerleave=n.onblur=()=>highlight('')
+    n.onclick=()=>openEntry(items[i])
+  }
+  // Place each UUID in a stable, collision-free cell, then join entries in date order.
+  function plot(){
+    const width=map.clientWidth
+    if(!width)return
+    const cols=Math.max(1,Math.floor(width/46)),height=Math.max(width>640?326:294,Math.ceil(items.length/cols)*46)
+    const rows=Math.floor(height/46),cells=rows*cols,used=new Set(),path=[]
+    field.style.height=height+'px'
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+    svg.setAttribute('aria-hidden','true')
+    const line=document.createElementNS(svg.namespaceURI,'polyline')
+    svg.append(line)
+    points.forEach((b,i)=>{
+      let seed=2166136261
+      for(const c of items[i].id)seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0
+      let slot=seed%cells
+      while(used.has(slot))slot=(slot+1)%cells
+      used.add(slot)
+      const x=(slot%cols+.5)*width/cols,y=(Math.floor(slot/cols)+.5)*height/rows
+      b.style.left=x+'px';b.style.top=y+'px'
+      path.push(x.toFixed(1)+','+y.toFixed(1))
+    })
+    line.setAttribute('points',path.join(' '))
+    field.querySelector('svg')?.remove();field.prepend(svg)
+  }
+  const resize=new ResizeObserver(()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(plot)})
+  resize.observe(map)
+  function filter(){
+    const q=query.value.trim().toLowerCase()
+    let total=0
+    items.forEach((p,i)=>{
+      const hit=!q||[p.day,label(p),p.excerpt].join(' ').toLowerCase().includes(q)
+      cards[i].hidden=!hit
+      points[i].classList.toggle('dy-dim',!hit)
+      if(hit)total++
+    })
+    status.textContent=q?'匹配 '+total+' 篇':owner?'仅自己可见的日记不会出现在访客星图。':''
+  }
+  query.oninput=filter
+  function render(){
+    field.replaceChildren();list.replaceChildren()
+    selected='';resetTip()
+    count.textContent=items.length+' 篇'+(owner?'　/　'+items.filter(p=>p.visible).length+' 篇公开':'')
+    points=[];cards=[]
+    items.forEach((p,i)=>{
+      const star=button('',null,'dy-star')
+      star.setAttribute('aria-label',label(p)+'，第 '+(i+1)+' 篇')
+      star.style.setProperty('--size',Math.min(13,5+Math.sqrt(p.words)*.24)+'px')
+      star.style.setProperty('--delay',-(i*1.37%5)+'s')
+      const card=button('',null,'dy-card'),top=node('span','dy-top')
+      top.append(node('time','',stamp(p.day)),node('span','',owner?(p.visible?'公开':'仅自己'):'✦'))
+      card.append(top)
+      if(p.title)card.append(node('strong','',p.title))
+      card.append(node('span','dy-excerpt',p.excerpt),node('span','dy-bottom',(p.mood||'')+'　↗'))
+      if(owner&&p.visible){star.classList.add('dy-public');card.classList.add('dy-public')}
+      bind(star,i);bind(card,i)
+      points.push(star);cards.push(card)
+      field.append(star);list.append(card)
+    })
+    plot();filter()
+  }
+  async function reload(){
+    const id=++seq
+    refresh.disabled=true;status.textContent='正在读取日记…'
+    try{
+      const result=await read()
+      if(signal.aborted||id!==seq)return
+      items=result.items;render()
+    }catch(e){if(!signal.aborted&&id===seq)status.textContent=e.message}
+    finally{if(id===seq)refresh.disabled=false}
+  }
+  function close(){
+    if(busy||dirty&&!confirm('放弃本次未保存的修改？'))return
+    dirty=false;opening++;dialog.close();dialog.replaceChildren()
+  }
+  dialog.oncancel=e=>{e.preventDefault();close()}
+  function show(...content){
+    const x=button('关闭 ×',close,'dy-close')
+    dialog.replaceChildren(x,...content)
+    if(!dialog.open)dialog.showModal()
+    dialog.scrollTop=0
+  }
+  async function openEntry(entry){
+    const id=++opening
+    show(node('p','','读取中…'))
+    try{
+      const p=await read(entry.id)
+      if(signal.aborted||id!==opening)return
+      const header=node('div','dy-date',stamp(p.day)+(p.mood?'　/　'+p.mood:''))
+      const title=node('h2','',p.title||'日记')
+      const body=node('div','dy-body',p.body)
+      const tools=node('div','dy-actions')
+      if(owner)tools.append(node('small','',p.visible?'已公开':'仅自己可见'),button('编辑日记',()=>edit(p),'dy-primary'))
+      show(header,title,body,tools)
+      dialog.setAttribute('aria-label',label(p))
+    }catch(e){if(!signal.aborted&&id===opening){show(node('p','',e.message));reload()}}
+  }
+  function edit(p={}){
+    if(!owner||busy)return
+    const form=node('form','dy-form')
+    const add=(name,label,max,kind='text')=>{
+      const wrap=node('label','',label),input=node(kind==='area'?'textarea':'input')
+      if(kind!=='area')input.type=kind
+      input.name=name;input.value=p[name]||''
+      if(max)input.maxLength=max
+      wrap.append(input);form.append(wrap);return input
+    }
+    const day=add('day','日期',0,'date')
+    if(!p.id)day.value=today()
+    const mood=add('mood','心情 / 天气（选填）',24)
+    const title=add('title','标题（选填）',100)
+    const body=add('body','正文',30000,'area')
+    day.required=body.required=true;body.placeholder='今天，想记住什么？'
+    const msg=node('small','dy-feedback',p.visible?'这篇日记已公开。':'仅自己可见，公开后才会进入访客星图。')
+    msg.setAttribute('role','status')
+    const tools=node('div','dy-actions')
+    const privateSave=button(p.visible?'转为私密并保存':'保存为私密',()=>submit('save',false),'dy-primary')
+    const publish=button(p.visible?'更新公开日记':'公开发布',()=>submit('save',true),'dy-out')
+    if(p.id)tools.append(button('删除',()=>submit('delete',false),'dy-remove'))
+    tools.append(privateSave,publish);form.append(msg,tools)
+    form.onsubmit=e=>e.preventDefault()
+    form.oninput=()=>{dirty=true}
+    dialog.setAttribute('aria-label',p.id?'编辑日记':'写日记')
+    show(node('h2','',p.id?'编辑日记':'写日记'),form)
+    body.focus({preventScroll:true})
+    async function submit(action,visible){
+      if(busy)return
+      if(action==='delete'){
+        if(!confirm('永久删除这篇日记？删除后无法在日记列表中恢复。'))return
+      }else{
+        if(!form.reportValidity())return
+        if(!body.value.trim()){msg.textContent='请写下正文。';return}
+        if(visible&&!p.visible&&!confirm('确认公开这篇日记？所有访客都能阅读完整内容。'))return
+      }
+      busy=true;tools.inert=true;msg.textContent='正在保存…'
+      form.inert=true
+      try{
+        await manage(null,{action,id:p.id||'',version:p.version||0,day:day.value,title:title.value,mood:mood.value,body:body.value,visible})
+        if(signal.aborted)return
+        busy=false;dirty=false;close();query.value=''
+        await reload()
+      }catch(e){msg.textContent=e.message}
+      finally{busy=false;tools.inert=false;form.inert=false}
+    }
+  }
+  if(!owner)window.addEventListener('pageshow',e=>{
+    if(!e.persisted)return
+    close();items=[];render();reload()
+  },{signal})
+  if(owner)window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue=''}},{signal})
+  signal.addEventListener('abort',()=>{
+    resize.disconnect();cancelAnimationFrame(frame);opening++;seq++
+    dialog.close();root.remove();items=[];cards=[];points=[]
+  },{once:true})
+  reload()
+}
+window.mountDiary=mountDiary
+window.blogPage?.(signal=>{
+  const host=document.getElementById('diary-public')
+  if(host)mountDiary(host,signal)
+})
+})()
+
+;
 (()=>{/**
 * @vue/shared v3.5.47
 * (c) 2018-present Yuxi (Evan) You and Vue contributors
@@ -2553,7 +2774,7 @@ async function fetchPage(url,signal){
   return r.text();
 }
 // The static exporter inserts the small shared menu here, with no extra round trip.
-const menuBundle={"chunks":["<!doctype html>\n","<html lang=\"zh-CN\"><head><meta charset=\"utf-8\">\n","<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n","<title>留言板 · DDDF152</title>\n","<meta name=\"description\" content=\"DF_ARCHIVE · 个人文学、阅读与思考档案馆\">\n","<meta property=\"og:site_name\" content=\"DDDF152\">\n","<meta property=\"og:type\" content=\"website\">\n","<meta property=\"og:title\" content=\"DF_ARCHIVE · DDDF152\">\n","<meta property=\"og:description\" content=\"DF_ARCHIVE · 个人文学、阅读与思考档案馆\">\n","<meta property=\"og:image\" content=\"/static/icon-512.png\">\n","<meta name=\"twitter:card\" content=\"summary\">\n","<link rel=\"alternate\" type=\"application/rss+xml\" title=\"DDDF152 RSS\" href=\"/rss.xml\">\n","<script>try{var r=document.documentElement;r.dataset.theme=localStorage.theme||'light';var v=JSON.parse(sessionStorage.getItem('journal.vt')||'null');if(v&&Date.now()-v.t<8000&&v.href===location.href){r.dataset.vtEntry=''}sessionStorage.removeItem('journal.vt')}catch{}</script>\n","\n","<link rel=\"preload\" as=\"font\" type=\"font/woff2\" href=\"/static/fonts/kode-mono-latin-700-normal.woff2\" crossorigin>\n","<link rel=\"preload\" as=\"font\" type=\"font/woff2\" href=\"/static/fonts/kode-mono-latin-400-normal.woff2\" crossorigin>\n","<link rel=\"stylesheet\" media=\"print\" onload=\"this.onload=null;this.media='all'\" href=\"https://fontsapi.zeoseven.com/389/bold/result.css\">\n","<link rel=\"stylesheet\" media=\"print\" onload=\"this.onload=null;this.media='all'\" href=\"https://fontsapi.zeoseven.com/389/main/result.css\">\n","<link rel=\"stylesheet\" href=\"/static/site.css?v=feat2\">\n","<script defer src=\"/static/site.js?v=feat2\"></script><link rel=\"stylesheet\" href=\"/static/explore.css?v=writing1\">\n","<link rel=\"icon\" href=\"/favicon.ico?v=2\" sizes=\"any\"><link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/static/favicon-32.png?v=2\"><link rel=\"icon\" type=\"image/png\" sizes=\"192x192\" href=\"/static/favicon-192.png?v=2\"><link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/static/apple-touch-icon.png?v=2\">\n","<script defer src=\"/static/explore.js?v=nav8a\"></script>\n","<link rel=\"stylesheet\" href=\"/static/motion.css?v=vt7\">\n","<script defer src=\"/static/motion.js?v=vt7\"></script>\n","<script defer src=\"/static/published.js?v=nav8a\"></script>\n","<script defer src=\"/static/blog.js?v=nav8a\"></script>\n","<script defer src=\"/static/navigation.js?v=nav8a\" data-online></script></head>\n","<body>\n","<header><div class=\"wrap bar\">\n","<a class=\"brand\" href=\"/\">\n","<svg viewBox=\"0 0 42 42\" fill=\"none\" aria-hidden=\"true\">\n","<ellipse cx=\"21\" cy=\"21\" rx=\"18\" ry=\"8.5\" transform=\"rotate(-24 21 21)\" stroke=\"currentColor\" stroke-width=\"1.35\" opacity=\".72\"/>\n","<ellipse cx=\"21\" cy=\"21\" rx=\"14.5\" ry=\"6.5\" transform=\"rotate(28 21 21)\" stroke=\"currentColor\" stroke-width=\"1.15\" opacity=\".45\"/>\n","<path d=\"M11.5 13h6.8c4.2 0 6.7 2.9 6.7 8s-2.5 8-6.7 8h-6.8V13Zm3.2 2.9v10.2h3.3c2.4 0 3.7-1.7 3.7-5.1s-1.3-5.1-3.7-5.1h-3.3Zm11.5-2.9h9.2v2.9h-6v3.9h5.1v2.8h-5.1V29h-3.2V13Z\" fill=\"currentColor\"/>\n","<circle cx=\"15.5\" cy=\"11.2\" r=\"2.6\" fill=\"var(--lime)\" stroke=\"currentColor\" stroke-width=\"1\"/>\n","<circle cx=\"33.5\" cy=\"25.5\" r=\"1.9\" fill=\"currentColor\"/>\n","</svg>\n","<span class=\"brand-word\">DDDF152</span>\n","<em class=\"brand-tag\" aria-hidden=\"true\">DF // 152</em>\n","</a>\n","<nav><a href=\"/\" >首页</a>\n","<a href=\"/read/moment/\">动态</a><a href=\"/read/daily/\">每日选刊</a>\n","<a href=\"/explore/photowall/\">照片墙</a><a href=\"/explore/listening/\">音乐</a><a href=\"/explore/projects/\">项目</a><a href=\"/explore/friends/\">友链</a><a href=\"/lab/\">灵境</a><a href=\"/messages/\">留言</a>\n","</nav>\n","<div class=\"tools\"><button type=\"button\" id=\"cmd-open\" class=\"cmd-trigger\" aria-label=\"打开终端命令面板 (Ctrl+K)\" title=\"命令面板 (Ctrl+K)\"><span>⌘K</span></button><button type=\"button\" id=\"search\" aria-label=\"搜索文章\" title=\"搜索文章\"><svg viewBox=\"0 0 24 24\"><circle cx=\"10\" cy=\"10\" r=\"7\"/><path d=\"m15 15 6 6\"/></svg></button>\n","<button type=\"button\" id=\"theme\" aria-label=\"切换昼夜主题\" title=\"切换昼夜主题\"><svg viewBox=\"0 0 24 24\"><path d=\"M21 14A9 9 0 0 1 10 3 9 9 0 1 0 21 14Z\"/></svg></button></div>\n","</div></header>\n","<dialog id=\"find\"><form action=\"/#articles\"><label>搜索文章<input name=\"q\" type=\"search\" placeholder=\"标题、正文或标签…\" value=\"\" required autofocus></label>\n","<button class=\"btn\">搜索</button> <button type=\"button\" onclick=\"this.closest('dialog').close()\">取消</button></form></dialog>\n","<main>\n","<section class=\"wrap subpage channel ch-board\"><div class=\"channel-title\">\n","<div class=\"section-code\">08　/　GUESTBOOK</div><h1>留言板</h1><p>如果你愿意，留几句话给我。</p>\n","<svg class=\"channel-art\" viewBox=\"0 0 280 175\" aria-hidden=\"true\" stroke=\"currentColor\" fill=\"none\"><g transform=\"rotate(-9 140 85)\"><path d=\"M40 29H231V150H40Z\" fill=\"#ebf2ff\"/><path d=\"M40 150L136 63L231 150\" fill=\"#b3ceff\" stroke=\"#22469e\"/><path d=\"M40 29L136 110L231 29Z\" fill=\"#fff\" stroke=\"#22469e\"/><circle cx=\"136\" cy=\"101\" r=\"14\" fill=\"#ccff00\" stroke=\"#22469e\"/></g><path d=\"M175 33Q196 14 219 26T266 22M175 41Q196 22 219 34T266 30M175 49Q196 30 219 42T266 38\"/></svg>\n","</div><section id=\"discussion\">\n","<div id=\"responses\" data-topic=\"board\" data-author=\"DDDF152\">\n","<form id=\"respond\" hidden>\n","<input name=\"nickname\" maxlength=\"32\" aria-label=\"昵称\" placeholder=\"你的昵称\" required>\n","<textarea name=\"text\" maxlength=\"1500\" rows=\"4\" aria-label=\"内容\" placeholder=\"写下你的想法……\" required></textarea>\n","<button class=\"btn\">提交留言</button>\n","<small>审核后公开昵称和内容。本站用随机浏览器标识记录互动，在本页提醒你查看回复。请勿填写私人信息。</small></form>\n","<p role=\"status\">正在连接互动服务…</p><div id=\"responses-list\"></div>\n","<button type=\"button\" id=\"load-more\" hidden>查看更多</button></div>\n","</section>\n","</section></main>\n","<script id=\"backgrounds\" type=\"application/json\">{\"day\": [], \"night\": []}</script><script id=\"announcements\" type=\"application/json\">[]</script><script id=\"pet-lines\" type=\"application/json\">[\"\\u613f\\u4f60\\u4eca\\u5929\\u8bfb\\u5230\\u559c\\u6b22\\u7684\\u53e5\\u5b50\\u3002\", \"\\u7d2f\\u4e86\\u5c31\\u671b\\u4e00\\u671b\\u7a97\\u5916\\u5427\\u3002\"]</script>\n","<dialog id=\"lightbox\"><form method=\"dialog\"><button>关闭</button></form><img alt=\"\"><div class=\"actions\"><button data-photo-step=\"-1\">上一张</button><span></span><button data-photo-step=\"1\">下一张</button></div></dialog>\n","<dialog id=\"cmd-palette\" class=\"cmd-dialog\" aria-label=\"终端命令面板\">\n","<div class=\"cmd-head\"><span class=\"cmd-badge\">CMD // 152</span><input id=\"cmd-input\" type=\"search\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"搜索文章或输入指令（如：灵境、暗黑、随机、RSS）…\"><kbd>ESC</kbd></div>\n","<ul id=\"cmd-list\" class=\"cmd-list\" role=\"listbox\"></ul>\n","<div class=\"cmd-foot\"><span>↑↓ 选择</span><span>↵ 执行</span><span>⌘K / Ctrl+K 呼出</span></div>\n","</dialog>\n","<footer class=\"wrap gr-footer\">\n","<div class=\"foot-left\">\n","<svg class=\"globe-mark\" viewBox=\"0 0 36 36\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"18\" cy=\"18\" r=\"15\" stroke=\"currentColor\" stroke-width=\"1.3\"/><ellipse cx=\"18\" cy=\"18\" rx=\"7.5\" ry=\"15\" stroke=\"currentColor\" stroke-width=\"1.1\"/><path d=\"M3 18h30M5.5 10.5h25M5.5 25.5h25M18 3v30\" stroke=\"currentColor\" stroke-width=\"1\"/></svg>\n","<span class=\"px-meta\">© 2026 DDDF152 // THOUGHT ARCHIVE</span>\n","</div>\n","<div class=\"foot-right\">\n","<a class=\"foot-rss\" href=\"/rss.xml\" target=\"_blank\" rel=\"noopener\" title=\"RSS 2.0 订阅\">RSS ↗</a>\n","<span class=\"foot-code\" aria-hidden=\"true\">DF // 152</span>\n","<button type=\"button\" class=\"foot-top\" onclick=\"scrollTo({top:0,behavior:'smooth'})\">TOP ↑</button>\n","</footer>\n","</body></html>\n"],"paths":{"/messages/":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,13,13,21,22,23,13,13,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,13,49,50,13,51,52,13,53,54,55,56,57,58,59,60,61,13,13,62,63,64,65,13,66,67,68,69,70,13,71,72,73,74,13,13,75,76,77,78,13,79,75,80,81]}};
+const menuBundle={"chunks":["<!doctype html>\n","<html lang=\"zh-CN\"><head><meta charset=\"utf-8\">\n","<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n","<title>留言板 · DDDF152</title>\n","<meta name=\"description\" content=\"DF_ARCHIVE · 个人文学、阅读与思考档案馆\">\n","<meta property=\"og:site_name\" content=\"DDDF152\">\n","<meta property=\"og:type\" content=\"website\">\n","<meta property=\"og:title\" content=\"DF_ARCHIVE · DDDF152\">\n","<meta property=\"og:description\" content=\"DF_ARCHIVE · 个人文学、阅读与思考档案馆\">\n","<meta property=\"og:image\" content=\"/static/icon-512.png\">\n","<meta name=\"twitter:card\" content=\"summary\">\n","<link rel=\"alternate\" type=\"application/rss+xml\" title=\"DDDF152 RSS\" href=\"/rss.xml\">\n","<script>try{var r=document.documentElement;r.dataset.theme=localStorage.theme||'light';var v=JSON.parse(sessionStorage.getItem('journal.vt')||'null');if(v&&Date.now()-v.t<8000&&v.href===location.href){r.dataset.vtEntry=''}sessionStorage.removeItem('journal.vt')}catch{}</script>\n","\n","<link rel=\"preload\" as=\"font\" type=\"font/woff2\" href=\"/static/fonts/kode-mono-latin-700-normal.woff2\" crossorigin>\n","<link rel=\"preload\" as=\"font\" type=\"font/woff2\" href=\"/static/fonts/kode-mono-latin-400-normal.woff2\" crossorigin>\n","<link rel=\"stylesheet\" media=\"print\" onload=\"this.onload=null;this.media='all'\" href=\"https://fontsapi.zeoseven.com/389/bold/result.css\">\n","<link rel=\"stylesheet\" media=\"print\" onload=\"this.onload=null;this.media='all'\" href=\"https://fontsapi.zeoseven.com/389/main/result.css\">\n","<link rel=\"stylesheet\" href=\"/static/site.css?v=feat2\">\n","<script defer src=\"/static/site.js?v=feat2\"></script><link rel=\"stylesheet\" href=\"/static/explore.css?v=writing1\">\n","<link rel=\"icon\" href=\"/favicon.ico?v=2\" sizes=\"any\"><link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/static/favicon-32.png?v=2\"><link rel=\"icon\" type=\"image/png\" sizes=\"192x192\" href=\"/static/favicon-192.png?v=2\"><link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/static/apple-touch-icon.png?v=2\">\n","<script defer src=\"/static/explore.js?v=nav8a\"></script>\n","<link rel=\"stylesheet\" href=\"/static/motion.css?v=vt7\">\n","<script defer src=\"/static/motion.js?v=vt7\"></script>\n","<script defer src=\"/static/published.js?v=nav8a\"></script>\n","<script defer src=\"/static/blog.js?v=nav8a\"></script>\n","<script defer src=\"/static/navigation.js?v=nav8a\" data-online></script></head>\n","<body>\n","<header><div class=\"wrap bar\">\n","<a class=\"brand\" href=\"/\">\n","<svg viewBox=\"0 0 42 42\" fill=\"none\" aria-hidden=\"true\">\n","<ellipse cx=\"21\" cy=\"21\" rx=\"18\" ry=\"8.5\" transform=\"rotate(-24 21 21)\" stroke=\"currentColor\" stroke-width=\"1.35\" opacity=\".72\"/>\n","<ellipse cx=\"21\" cy=\"21\" rx=\"14.5\" ry=\"6.5\" transform=\"rotate(28 21 21)\" stroke=\"currentColor\" stroke-width=\"1.15\" opacity=\".45\"/>\n","<path d=\"M11.5 13h6.8c4.2 0 6.7 2.9 6.7 8s-2.5 8-6.7 8h-6.8V13Zm3.2 2.9v10.2h3.3c2.4 0 3.7-1.7 3.7-5.1s-1.3-5.1-3.7-5.1h-3.3Zm11.5-2.9h9.2v2.9h-6v3.9h5.1v2.8h-5.1V29h-3.2V13Z\" fill=\"currentColor\"/>\n","<circle cx=\"15.5\" cy=\"11.2\" r=\"2.6\" fill=\"var(--lime)\" stroke=\"currentColor\" stroke-width=\"1\"/>\n","<circle cx=\"33.5\" cy=\"25.5\" r=\"1.9\" fill=\"currentColor\"/>\n","</svg>\n","<span class=\"brand-word\">DDDF152</span>\n","<em class=\"brand-tag\" aria-hidden=\"true\">DF // 152</em>\n","</a>\n","<nav><a href=\"/\" >首页</a>\n","<a href=\"/read/moment/\">动态</a><a href=\"/explore/diary/\">日记</a><a href=\"/read/daily/\">每日选刊</a>\n","<a href=\"/explore/photowall/\">照片墙</a><a href=\"/explore/listening/\">音乐</a><a href=\"/explore/projects/\">项目</a><a href=\"/explore/friends/\">友链</a><a href=\"/lab/\">灵境</a><a href=\"/messages/\">留言</a>\n","</nav>\n","<div class=\"tools\"><button type=\"button\" id=\"cmd-open\" class=\"cmd-trigger\" aria-label=\"打开终端命令面板 (Ctrl+K)\" title=\"命令面板 (Ctrl+K)\"><span>⌘K</span></button><button type=\"button\" id=\"search\" aria-label=\"搜索文章\" title=\"搜索文章\"><svg viewBox=\"0 0 24 24\"><circle cx=\"10\" cy=\"10\" r=\"7\"/><path d=\"m15 15 6 6\"/></svg></button>\n","<button type=\"button\" id=\"theme\" aria-label=\"切换昼夜主题\" title=\"切换昼夜主题\"><svg viewBox=\"0 0 24 24\"><path d=\"M21 14A9 9 0 0 1 10 3 9 9 0 1 0 21 14Z\"/></svg></button></div>\n","</div></header>\n","<dialog id=\"find\"><form action=\"/#articles\"><label>搜索文章<input name=\"q\" type=\"search\" placeholder=\"标题、正文或标签…\" value=\"\" required autofocus></label>\n","<button class=\"btn\">搜索</button> <button type=\"button\" onclick=\"this.closest('dialog').close()\">取消</button></form></dialog>\n","<main>\n","<section class=\"wrap subpage channel ch-board\"><div class=\"channel-title\">\n","<div class=\"section-code\">08　/　GUESTBOOK</div><h1>留言板</h1><p>如果你愿意，留几句话给我。</p>\n","<svg class=\"channel-art\" viewBox=\"0 0 280 175\" aria-hidden=\"true\" stroke=\"currentColor\" fill=\"none\"><g transform=\"rotate(-9 140 85)\"><path d=\"M40 29H231V150H40Z\" fill=\"#ebf2ff\"/><path d=\"M40 150L136 63L231 150\" fill=\"#b3ceff\" stroke=\"#22469e\"/><path d=\"M40 29L136 110L231 29Z\" fill=\"#fff\" stroke=\"#22469e\"/><circle cx=\"136\" cy=\"101\" r=\"14\" fill=\"#ccff00\" stroke=\"#22469e\"/></g><path d=\"M175 33Q196 14 219 26T266 22M175 41Q196 22 219 34T266 30M175 49Q196 30 219 42T266 38\"/></svg>\n","</div><section id=\"discussion\">\n","<div id=\"responses\" data-topic=\"board\" data-author=\"DDDF152\">\n","<form id=\"respond\" hidden>\n","<input name=\"nickname\" maxlength=\"32\" aria-label=\"昵称\" placeholder=\"你的昵称\" required>\n","<textarea name=\"text\" maxlength=\"1500\" rows=\"4\" aria-label=\"内容\" placeholder=\"写下你的想法……\" required></textarea>\n","<button class=\"btn\">提交留言</button>\n","<small>审核后公开昵称和内容。本站用随机浏览器标识记录互动，在本页提醒你查看回复。请勿填写私人信息。</small></form>\n","<p role=\"status\">正在连接互动服务…</p><div id=\"responses-list\"></div>\n","<button type=\"button\" id=\"load-more\" hidden>查看更多</button></div>\n","</section>\n","</section></main>\n","<script id=\"backgrounds\" type=\"application/json\">{\"day\": [], \"night\": []}</script><script id=\"announcements\" type=\"application/json\">[]</script><script id=\"pet-lines\" type=\"application/json\">[\"\\u613f\\u4f60\\u4eca\\u5929\\u8bfb\\u5230\\u559c\\u6b22\\u7684\\u53e5\\u5b50\\u3002\", \"\\u7d2f\\u4e86\\u5c31\\u671b\\u4e00\\u671b\\u7a97\\u5916\\u5427\\u3002\"]</script>\n","<dialog id=\"lightbox\"><form method=\"dialog\"><button>关闭</button></form><img alt=\"\"><div class=\"actions\"><button data-photo-step=\"-1\">上一张</button><span></span><button data-photo-step=\"1\">下一张</button></div></dialog>\n","<dialog id=\"cmd-palette\" class=\"cmd-dialog\" aria-label=\"终端命令面板\">\n","<div class=\"cmd-head\"><span class=\"cmd-badge\">CMD // 152</span><input id=\"cmd-input\" type=\"search\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"搜索文章或输入指令（如：灵境、暗黑、随机、RSS）…\"><kbd>ESC</kbd></div>\n","<ul id=\"cmd-list\" class=\"cmd-list\" role=\"listbox\"></ul>\n","<div class=\"cmd-foot\"><span>↑↓ 选择</span><span>↵ 执行</span><span>⌘K / Ctrl+K 呼出</span></div>\n","</dialog>\n","<footer class=\"wrap gr-footer\">\n","<div class=\"foot-left\">\n","<svg class=\"globe-mark\" viewBox=\"0 0 36 36\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"18\" cy=\"18\" r=\"15\" stroke=\"currentColor\" stroke-width=\"1.3\"/><ellipse cx=\"18\" cy=\"18\" rx=\"7.5\" ry=\"15\" stroke=\"currentColor\" stroke-width=\"1.1\"/><path d=\"M3 18h30M5.5 10.5h25M5.5 25.5h25M18 3v30\" stroke=\"currentColor\" stroke-width=\"1\"/></svg>\n","<span class=\"px-meta\">© 2026 DDDF152 // THOUGHT ARCHIVE</span>\n","</div>\n","<div class=\"foot-right\">\n","<a class=\"foot-rss\" href=\"/rss.xml\" target=\"_blank\" rel=\"noopener\" title=\"RSS 2.0 订阅\">RSS ↗</a>\n","<span class=\"foot-code\" aria-hidden=\"true\">DF // 152</span>\n","<button type=\"button\" class=\"foot-top\" onclick=\"scrollTo({top:0,behavior:'smooth'})\">TOP ↑</button>\n","</footer>\n","</body></html>\n"],"paths":{"/messages/":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,13,13,21,22,23,13,13,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,13,49,50,13,51,52,13,53,54,55,56,57,58,59,60,61,13,13,62,63,64,65,13,66,67,68,69,70,13,71,72,73,74,13,13,75,76,77,78,13,79,75,80,81]}};
 const pages={};
 function unpackMenu(data){
   if(!data?.paths)return;

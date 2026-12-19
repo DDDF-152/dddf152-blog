@@ -65,7 +65,7 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 #sample-icon{width:16px;height:16px}#sample-avatar{width:46px;height:46px;object-fit:cover;border-radius:50%}
 @media(max-width:690px){.site-files,.site-grid{grid-template-columns:minmax(0,1fr)}}
 #studio .meta-row.tags-only{display:block}#studio .tags-only #keywords{width:100%}
-</style><link rel="stylesheet" href="/static/desk.css"><link rel="stylesheet" href="/static/control.css?v=music1">
+</style><link rel="stylesheet" href="/static/desk.css"><link rel="stylesheet" href="/static/control.css?v=music1"><link rel="stylesheet" href="/static/diary.css?v=1">
 <div class="label">DDDF152　 /　 JOURNAL</div>
 <h1>写作与站点管理</h1>
 <form id="auth"><input type="password" placeholder="管理口令" aria-label="管理口令" required autocomplete="off">
@@ -74,7 +74,8 @@ p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#466289}
 <small>口令只在此页面使用。公开后的回复会随评论一起显示。</small>
 <div id="panel" hidden>
 <nav id="control-nav"><b>DF / CONTROL</b>
-<a href="#insights">概览与统计</a><a href="#studio">写作与稿件</a><a href="#article-library" id="library-link">历史文章</a><a href="#site-settings">站点与布局</a><a href="#photos">照片墙</a><a href="#music-picks">音乐推荐</a><a href="#media-library">图片资源</a><a href="#edition">每日选刊</a><a href="#moderation">互动审核</a><a href="#vault">备份与文集</a><a href="#quota-box">用量</a></nav>
+<a href="#insights">概览与统计</a><a href="#studio">写作与稿件</a><a href="#diary-desk">日记</a><a href="#article-library" id="library-link">历史文章</a><a href="#site-settings">站点与布局</a><a href="#photos">照片墙</a><a href="#music-picks">音乐推荐</a><a href="#media-library">图片资源</a><a href="#edition">每日选刊</a><a href="#moderation">互动审核</a><a href="#vault">备份与文集</a><a href="#quota-box">用量</a></nav>
+<details id="diary-desk"><summary>日记　/　写日记与我的星图</summary><div id="diary-owner"></div></details>
 <details id="music-picks"><summary>音乐推荐　/　选曲与推荐语</summary><div id="pick-manager"></div></details>
 <details id="insights"><summary>创作概览　/　访问分析与私信</summary><div id="dashboard-data"></div></details>
 <details id="vault"><summary>数据备份　/　恢复草稿与年度文集</summary><div id="vault-body"></div></details>
@@ -772,4 +773,4 @@ document.querySelector('#logout').onclick=()=>{
   for(const id of ['inbox','people','posts'])byId(id).replaceChildren();
   note.textContent='已退出。';
 };
-</script><script src="/static/control.js?v=lyrics1"></script><script src="/static/desk.js?v=library1"></script></html>`;
+</script><script src="/static/diary.js?v=1"></script><script src="/static/control.js?v=diary1"></script><script src="/static/desk.js?v=library1"></script></html>`;

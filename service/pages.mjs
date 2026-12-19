@@ -147,6 +147,10 @@ export async function onlinePage(request,env,url){
     return new Response(request.method==='HEAD'?null:html,{status,
     headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
   };
+  if(url.pathname==='/explore/diary/'){
+    const file=await env.ASSETS.fetch(new Request(url.origin+url.pathname));
+    return file.ok?response(await file.text()):file;
+  }
   if(url.pathname==='/explore/listening/'){
     const [file,items]=await Promise.all([env.ASSETS.fetch(new Request(url.origin+url.pathname)),songPicks(env.DB)]);
     if(!file.ok)return file;

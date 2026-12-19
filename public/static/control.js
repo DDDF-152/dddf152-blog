@@ -56,7 +56,7 @@ async function getImage(path){
   return r.blob()
 }
 const modules={hero:'主视觉',feature:'重点文章',articles:'文章列表',fragment:'思想切片',series:'专题',books:'书架',saved:'本机收藏',extras:'栏目卡片',daily:'每日选刊',photos:'照片墙',notes:'动态',projects:'项目',profile:'作者信息',status:'时间栏'}
-const nav=Object.fromEntries(['首页','动态','每日选刊','照片墙','音乐','项目','友链','灵境','留言'].map(x=>[x,x]))
+const nav=Object.fromEntries(['首页','动态','日记','每日选刊','照片墙','音乐','项目','友链','灵境','留言'].map(x=>[x,x]))
 const layoutFields={},lists={},images={}
 const area=$('layout-panel')
 function group(title,inside=area){
@@ -318,7 +318,7 @@ function vault(host){
   listCopies().catch(e=>snapshots.textContent=e.message)
   const pass=field('备份密码（请独立保管，至少 12 位）','vault-pass','password',host);pass.autocomplete='new-password'
   const status=el('p',''),preview=el('div','')
-  host.append(el('p','加密包包含文字、设置、版本、留言和图片。ZIP 是明文，请妥善保管。'),status)
+  host.append(el('p','备份包含私密日记、文章、设置、版本、留言和图片。ZIP 是明文，请妥善保管。'),status)
   async function backup(encrypted){
     if(encrypted&&pass.value.length<12)throw Error('请输入至少 12 位的备份密码。')
     const started=session,secret=pass.value
@@ -506,6 +506,13 @@ async function songManager(host){
   }
   edit();await refresh()
 }
+let diaryEvents=new AbortController()
+$('diary-desk').ontoggle=()=>{
+  const host=$('diary-owner')
+  if(!panel.hidden&&$('diary-desk').open&&!host.childElementCount){
+    window.mountDiary(host,diaryEvents.signal,(id,data)=>library('diary'+(id?'&id='+encodeURIComponent(id):''),data))
+  }
+}
 const panels=[['music-picks','pick-manager',songManager],['media-library','media-body',media],['vault','vault-body',vault],['insights','dashboard-data',insights]]
 for(const [id,target,fn] of panels)$(id).ontoggle=async()=>{
   if(panel.hidden||!$(id).open||id==='music-picks'&&$(target).querySelector('form'))return
@@ -514,6 +521,8 @@ for(const [id,target,fn] of panels)$(id).ontoggle=async()=>{
   try{await fn($(target))}catch(e){if(epoch===session)$(target).textContent=e.message}
 }
 function reset(){
+  diaryEvents.abort();diaryEvents=new AbortController()
+  $('diary-owner').replaceChildren();$('diary-desk').open=false
   musicEvents.abort();musicEvents=new AbortController()
   clearImages()
   for(const [id,target] of panels){$(id).open=false;$(target).replaceChildren()}

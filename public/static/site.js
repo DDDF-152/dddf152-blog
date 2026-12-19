@@ -431,6 +431,7 @@ if(document.querySelector('script[data-online]')){
       {title: '动态 · 随手记录', meta: 'NAV // 01', search: '动态 说说 杂谈 moment chatter', run: () => go('/read/moment/')},
       {title: '每日选刊', meta: 'NAV // 02', search: '每日 选刊 daily', run: () => go('/read/daily/')},
       {title: '照片墙', meta: 'NAV // 03', search: '照片墙 摄影 图库 photowall photo', run: () => go('/explore/photowall/')},
+      {title: '日记星图', meta: 'NAV // 10', search: '日记 星图 diary', run: () => go('/explore/diary/')},
       {title: '音乐推荐', meta: 'NAV // 09', search: '音乐 推荐 歌曲 播放 music listening', run: () => go('/explore/listening/')},
       {title: '项目清单', meta: 'NAV // 04', search: '项目 作品 projects', run: () => go('/explore/projects/')},
       {title: '友链', meta: 'NAV // 05', search: '友链 朋友 friends', run: () => go('/explore/friends/')},

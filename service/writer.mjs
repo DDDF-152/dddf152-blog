@@ -495,6 +495,38 @@ export async function editionArt(db,day){
 export async function notesFor(db,day){
   return (await optional(db,'SELECT note FROM edition_notes WHERE day=?',day))[0]?.note||'';
 }
+// Diary entries never enter the article index, feed, public search or lab.
+export async function readDiary(db,id,owner=false){
+  const visible=owner?'1=1':'visible=1'
+  if(id!==null){
+    if(!/^[a-f0-9-]{36}$/.test(id))return error('找不到这篇日记。',404)
+    const [item]=await optional(db,'SELECT id,day,title,mood,body'+(owner?',version,visible':'')+' FROM diary_entries WHERE '+visible+' AND id=?',id)
+    return item?json(item):error('找不到这篇日记。',404)
+  }
+  const items=await optional(db,'SELECT id,day,title,mood,substr(body,1,156) AS excerpt,length(body) AS words'+(owner?',visible,version':'')+
+    ' FROM diary_entries WHERE '+visible+' ORDER BY day DESC,created DESC,id DESC')
+  return json({items})
+}
+async function writeDiary(db,data){
+  const {id='',version=0,action}=data
+  if(typeof id!=='string'||(id&&!/^[a-f0-9-]{36}$/.test(id))||!Number.isSafeInteger(version)||(id?version<1:version!==0))
+    return error('日记版本无效。')
+  const stale=()=>error('日记已在其他窗口修改或删除，请先复制未保存的内容，再刷新列表。',409)
+  await db.prepare('CREATE TABLE IF NOT EXISTS diary_entries(id TEXT PRIMARY KEY,version INTEGER NOT NULL,created TEXT NOT NULL,updated TEXT NOT NULL,day TEXT NOT NULL,title TEXT NOT NULL,mood TEXT NOT NULL,body TEXT NOT NULL,visible INTEGER NOT NULL DEFAULT 0)').run()
+  if(action==='delete'&&id){
+    const r=await db.prepare('DELETE FROM diary_entries WHERE id=? AND version=?').bind(id,version).run()
+    return r.meta.changes?json({deleted:true}):stale()
+  }
+  const {title='',mood='',day,body}=data
+  if(action!=='save'||typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day))||new Date(day).toISOString().slice(0,10)!==day)
+    return error('请选择正确的日记日期。')
+  if(typeof title!=='string'||title.length>100||typeof mood!=='string'||mood.length>24||typeof body!=='string'||!body.trim()||body.length>30000)
+    return error('请填写正文，最多 30,000 字。标题限 100 字，心情限 24 字。')
+  const now=new Date().toISOString(),fields=[now,day,title.trim(),mood.trim(),body.trim(),data.visible===true?1:0]
+  const result=id?await db.prepare('UPDATE diary_entries SET updated=?,day=?,title=?,mood=?,body=?,visible=?,version=version+1 WHERE id=? AND version=? RETURNING id,version,visible').bind(...fields,id,version).first():
+    await db.prepare('INSERT INTO diary_entries(id,version,created,updated,day,title,mood,body,visible) VALUES(?,1,?,?,?,?,?,?,?) RETURNING id,version,visible').bind(crypto.randomUUID(),now,...fields).first()
+  return result?json(result):stale()
+}
 export async function songPicks(db,manage=false){
   const sql=(manage?'SELECT * FROM song_picks':'SELECT id,title,artist,link,note,pinned,version FROM song_picks WHERE visible=1')+' ORDER BY pinned DESC, id DESC';
   return optional(db,sql);
@@ -550,6 +582,7 @@ async function saveSongPick(env,data){
 export async function library(env,url,post,data){
   const db=env.DB;
   const mode=url.searchParams.get('mode');
+  if(mode==='diary')return post?writeDiary(db,data):readDiary(db,url.searchParams.get('id'),true);
   if(mode==='song-picks')return post?saveSongPick(env,data):json({items:await songPicks(db,true)});
   if(mode==='snapshots'){
     if(post&&data.action==='snapshot')return await snapshot(env,true)||error('未配置存储。');
@@ -607,7 +640,7 @@ export async function library(env,url,post,data){
   }
   if(mode==='export'){
     const tables={};
-    for(const name of ['online_posts','draft_versions','article_releases','wall_photos','wall_cards','song_picks','site_profile','messages','reactions','edition_picks','edition_notes','edition_art','media_labels','inbox_private','reader_votes','photo_info','guest_meta']){
+    for(const name of ['online_posts','draft_versions','article_releases','wall_photos','wall_cards','song_picks','diary_entries','site_profile','messages','reactions','edition_picks','edition_notes','edition_art','media_labels','inbox_private','reader_votes','photo_info','guest_meta']){
       tables[name]=await optional(db,'SELECT * FROM '+name);
     }
     return json({format:'DF-152/1',created:new Date().toISOString(),tables});
