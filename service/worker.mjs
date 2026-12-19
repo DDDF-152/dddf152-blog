@@ -146,6 +146,17 @@ async function handle(request,env){
       if(url.searchParams.get('export')==='backup')return send(await exportBackup(env));
       return send(await dashboard(env));
     }
+    if(data.action==='content-list'){
+      // Read only the requested owner's index, never mutation handlers or public caches.
+      if(data.source==='posts')return studio(env,new URL('/api/studio',url),false,{});
+      if(data.source==='photos')return photoStudio(env,false,{});
+      if(['diary','song-index','edition-history'].includes(data.source)){
+        const requestUrl=new URL('/api/studio/library',url);
+        requestUrl.searchParams.set('mode',data.source);
+        return library(env,requestUrl,false,{});
+      }
+      return fail('没有这个栏目。');
+    }
     if(data.action==='sync'){
       const progress=await sync(env,true);
       await flush(env);

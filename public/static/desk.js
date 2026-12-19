@@ -28,7 +28,7 @@ const desk=(()=>{
     if(!dirty||work.hidden||panel.hidden)return
     const id=cacheName(),mark=revision,epoch=generation,login=session
     try{
-      const encrypted=await control.encrypt(JSON.stringify(capture()),key.value.trim())
+      const encrypted=await control.encrypt(JSON.stringify(capture()),credential)
       if(dirty&&revision===mark&&epoch===generation&&session===login)localStorage.setItem(id,encrypted)
     }catch{if(session===login)feedback('本地草稿不可用，请手动保存至云端。',true)}
   }
@@ -37,7 +37,7 @@ const desk=(()=>{
     try{
       const token=localStorage.getItem(id)
       if(!token)return
-      const data=JSON.parse(await control.decrypt(token,key.value.trim()))
+      const data=JSON.parse(await control.decrypt(token,credential))
       if(epoch!==generation||dirty||!confirm('发现本机未同步的修改。载入到编辑器中查看？'))return
       if(data.version!==(current.version||0)){data.id=0;data.version=0}
       edit({...current,...data,autoTitle:false},true);dirty=true;count()
@@ -213,7 +213,7 @@ const desk=(()=>{
     objects.clear();proof.replaceChildren();$('cover-view').removeAttribute('src');
   }
   function reset(){
-    past.reset();$('desk-list').prepend(past.box);fromLibrary=false
+    listRequest++;recent.reset();past.reset();$('desk-list').prepend(past.box);fromLibrary=false
     release();$('tag-options').replaceChildren();items=[];selectedPosts.clear();current={};cover='';dirty=false;busy=false;
     for(const input of [title,body,tags,summary,picker])input.value='';
     $('manuscripts').replaceChildren();work.hidden=true;$('desk-list').hidden=false;
@@ -332,10 +332,23 @@ const desk=(()=>{
     year.replaceChildren(new Option('全部年份',''))
     $('library-search').value='';$('library-status').value='';$('library-sort').value='new'
   }
-  const past=rewind($('desk-list'),'全部稿件',p=>{
+  let listRequest=0
+  function openOld(p){
     if(!leave())return
-    return task(async()=>{const entry=await api(undefined,'?id='+p.id);fromLibrary=false;edit(entry)})
-  })
+    return task(async()=>{
+      const entry=await api(undefined,'?id='+p.id)
+      fromLibrary=false
+      edit(entry)
+    })
+  }
+  const past=rewind($('desk-list'),'全部稿件',openOld)
+  const recent=rewind($('find-results'),'全部稿件',openOld)
+  recent.box.querySelector('summary').onclick=e=>e.preventDefault()
+  for(const view of [past,recent])view.refreshWith(load)
+  function find(group){
+    recent.reveal(group)
+    $('find-old').scrollIntoView({block:'start'})
+  }
   const matches=p=>(!filter.value||kindOf(p)===filter.value)&&(scope==='all'||(scope==='live'?p.published:!p.published||p.modified));
   const label=p=>p.releaseAt?'定时 · '+new Date(p.releaseAt).toLocaleString():p.published?(p.modified?'已发布 · 有修改稿':'已发布'):'草稿';
   function syncPostBatch(visible){
@@ -390,12 +403,29 @@ const desk=(()=>{
   if($('post-batch-withdraw'))$('post-batch-withdraw').onclick=()=>runPostBatch('withdraw');
   if($('post-batch-delete'))$('post-batch-delete').onclick=()=>runPostBatch('delete');
   async function load(){
-    try{items=(await api()).items
-      past.set(items.map(p=>({item:p,date:p.updated,group:({article:'文章',moment:'动态',daily:'选刊',projects:'项目',friends:'友链'})[kindOf(p)]||kindOf(p),
-        title:p.title||p.tags||p.excerpt||'未命名草稿',detail:[p.tags,p.series,p.excerpt].filter(Boolean).join(' · '),state:label(p),action:'编辑稿件'})))
-      const hints=[...new Set(items.flatMap(x=>(x.tags||'').split(/[，,\s#]+/)).filter(Boolean))]
+    const request=++listRequest
+    recent.box.open=true
+    for(const view of [past,recent])view.message('正在读取稿件…')
+    try{
+      const data=await contentList('posts',()=>api())
+      if(request!==listRequest)return
+      items=data.items.map(p=>({...p,tags:Array.isArray(p.tags)?p.tags.join('，'):String(p.tags||'')}))
+      const records=items.map(p=>({
+        item:p,date:p.published||p.updated,extra:[p.updated,p.publishedTitle,genres[p.category]].join(' '),
+        group:({article:'文章',moment:'动态',daily:'选刊',projects:'项目',friends:'友链'})[kindOf(p)]||kindOf(p),
+        title:p.title||p.publishedTitle||p.excerpt||p.tags||'未命名草稿',
+        detail:[p.publishedTitle&&p.title!==p.publishedTitle?'原名 '+p.publishedTitle:'',p.tags,p.series,p.excerpt].filter(Boolean).join(' · '),
+        state:label(p),action:'编辑稿件'
+      }))
+      for(const view of [past,recent])view.set(records)
+      const hints=[...new Set(items.flatMap(x=>x.tags.split(/[，,\s#]+/)).filter(Boolean))]
       $('tag-options').replaceChildren(...hints.map(t=>new Option(t,t)))
-      renderList()}catch(e){feedback('文章列表加载失败。'+e.message,true)}
+      renderList()
+    }catch(e){
+      if(request!==listRequest)return
+      for(const view of [past,recent])view.message('稿件读取失败。'+e.message)
+      feedback('稿件读取失败。'+e.message,true)
+    }
   }
   for(const b of document.querySelectorAll('[data-scope]'))b.onclick=()=>{
     scope=b.dataset.scope;
@@ -420,7 +450,7 @@ const desk=(()=>{
     if(objects.has(url))return objects.get(url);
     const gen=generation;
     const r=await fetch('/api/studio/image?path='+encodeURIComponent(url),
-      {headers:{Authorization:'Bearer '+key.value.trim(),'X-Grant':grant},cache:'no-store'});
+      {headers:{Authorization:'Bearer '+credential,'X-Grant':grant},cache:'no-store'});
     if(!r.ok)throw Error('图片读取失败。');
     const blob=await r.blob();
     if(gen!==generation)throw Error('已关闭预览。');
@@ -532,7 +562,7 @@ const desk=(()=>{
     task(async()=>{
       if(file.size>5*1024*1024||file.type==='image/jpeg')file=await control.photo(file);
       const response=await fetch('/api/studio/image',{method:'POST',
-        headers:{Authorization:'Bearer '+key.value.trim(),'X-Grant':grant,'Content-Type':file.type},body:file});
+        headers:{Authorization:'Bearer '+credential,'X-Grant':grant,'Content-Type':file.type},body:file});
       const data=await response.json();
       if(!response.ok)throw Error(data.error||'上传失败。');
       if(!objects.has(data.url))objects.set(data.url,URL.createObjectURL(file));
@@ -546,5 +576,5 @@ const desk=(()=>{
   $('image-pick').onclick=()=>{coverUpload=false;picker.click()};
   picker.onchange=()=>{upload(picker.files[0],coverUpload);picker.value=''};
   body.onpaste=e=>{const file=e.clipboardData?.files[0];if(file?.type.startsWith('image/')){e.preventDefault();upload(file,false)}};
-  return {reset(){resetArchive();reset()},leave,load};
+  return {reset(){resetArchive();reset()},leave,load,find};
 })();

@@ -284,7 +284,7 @@ export async function studio(env,url,post,data){
   const id=post?data.id:Number(url.searchParams.get('id'));
   if(!post && !url.searchParams.has('id')){
     const rows=await db.prepare(`SELECT id,version,updated,published,live_version,
-      substr(json_extract(draft,'$.body'),1,90) excerpt,json_extract(draft,'$.releaseAt') releaseAt,json_extract(draft,'$.tags') tags,json_extract(draft,'$.series') series,json_extract(draft,'$.kind') kind,json_extract(draft,'$.category') category,json_extract(draft,'$.title') title FROM online_posts ORDER BY updated DESC,id DESC`).all();
+      json_extract(live,'$.title') publishedTitle,substr(json_extract(draft,'$.body'),1,160) excerpt,json_extract(draft,'$.releaseAt') releaseAt,json_extract(draft,'$.tags') tags,json_extract(draft,'$.series') series,json_extract(draft,'$.kind') kind,json_extract(draft,'$.category') category,json_extract(draft,'$.title') title FROM online_posts ORDER BY updated DESC,id DESC`).all();
     return json({items:rows.results.map(r=>({...r,id:r.id+OFFSET,modified:r.live_version!==r.version}))});
   }
   if(!post){

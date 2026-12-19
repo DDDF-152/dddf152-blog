@@ -2627,14 +2627,15 @@ function mountDiary(host,signal,manage){
   }
   async function reload(){
     const id=++seq
-    refresh.disabled=true;status.textContent='正在读取日记…'
+    refresh.disabled=true;status.textContent='正在读取日记…';past?.message(status.textContent)
     try{
       const result=await read()
       if(signal.aborted||id!==seq)return
       items=result.items;render()
-    }catch(e){if(!signal.aborted&&id===seq)status.textContent=e.message}
+    }catch(e){if(!signal.aborted&&id===seq){status.textContent=e.message;past?.message('日记读取失败。'+e.message)}}
     finally{if(id===seq)refresh.disabled=false}
   }
+  past?.refreshWith(reload)
   function close(){
     if(busy||dirty&&!confirm('放弃本次未保存的修改？'))return
     dirty=false;opening++;dialog.close();dialog.replaceChildren()

@@ -43,7 +43,7 @@ async function photo(file){
 async function upload(file){
   if(!file||file.size>5242880)throw Error('请使用不超过 5 MB 的图片。')
   const started=session
-  const result=await fetch('/api/studio/image',{method:'POST',headers:{Authorization:'Bearer '+key.value.trim(),'X-Grant':grant,'Content-Type':file.type},body:file})
+  const result=await fetch('/api/studio/image',{method:'POST',headers:{Authorization:'Bearer '+credential,'X-Grant':grant,'Content-Type':file.type},body:file})
   const r=await result.json()
   if(started!==session)throw Error('已退出。')
   if(!result.ok)throw Error(r.error)
@@ -51,7 +51,7 @@ async function upload(file){
 }
 async function getImage(path){
   const started=session
-  const r=await fetch('/api/studio/image?path='+encodeURIComponent(path),{headers:{Authorization:'Bearer '+key.value.trim(),'X-Grant':grant}})
+  const r=await fetch('/api/studio/image?path='+encodeURIComponent(path),{headers:{Authorization:'Bearer '+credential,'X-Grant':grant}})
   if(!r.ok||started!==session)throw Error('无法下载图片，请重新登录后再试。')
   return r.blob()
 }
@@ -474,7 +474,7 @@ async function songManager(host){
     if(p.id){title.focus();form.scrollIntoView({block:'nearest'})}
   }
   async function refresh(){
-    const {items}=await library('song-index')
+    const {items}=await contentList('song-index',()=>library('song-index'))
     if(epoch!==session)return
     past.set(items.map(p=>({item:p,date:p.updated,group:p.visible?'已发布':'草稿',title:p.title+' · '+p.artist,detail:p.note,state:p.pinned?'置顶':'',action:'编辑推荐'})))
     list.replaceChildren(el('h3','我的推荐 · '+items.length))
@@ -505,7 +505,7 @@ async function songManager(host){
         if(f.size>60*1024*1024)throw Error('音频不能超过 60 MB。')
         const ext=f.name.split('.').pop().toLowerCase()
         message.textContent='正在上传音频，请稍候…'
-        const res=await fetch('/api/studio/audio?for=listening&ext='+encodeURIComponent(ext),{method:'POST',headers:{Authorization:'Bearer '+key.value.trim(),'X-Grant':grant},body:f})
+        const res=await fetch('/api/studio/audio?for=listening&ext='+encodeURIComponent(ext),{method:'POST',headers:{Authorization:'Bearer '+credential,'X-Grant':grant},body:f})
         const data=await res.json()
         if(epoch!==session)return
         if(!res.ok)throw Error(data.error)
@@ -513,16 +513,21 @@ async function songManager(host){
       }
       await library('song-picks',{action:'save',id:current.id||0,version:current.version||0,title:title.value,artist:artist.value,note:note.value,lyrics:lyrics.value,link:uploaded||link.value.trim()||saved,pinned:pinned.checked,visible})
       message.textContent=visible?'已发布到音乐推荐页。':'已保存为草稿，仅自己可见。'
-      edit();await refresh()
+      edit();await reloadSongs()
     }catch(e){message.textContent=e.message}finally{saving=false;form.inert=list.inert=false}
   }
-  edit();await refresh()
+  async function reloadSongs(){
+    past.message('正在读取推荐…')
+    try{await refresh()}catch(e){if(epoch===session)past.message('音乐读取失败。'+e.message)}
+  }
+  past.refreshWith(reloadSongs)
+  edit();await reloadSongs()
 }
 let diaryEvents=new AbortController()
 $('diary-desk').ontoggle=()=>{
   const host=$('diary-owner')
   if(!panel.hidden&&$('diary-desk').open&&!host.childElementCount){
-    window.mountDiary(host,diaryEvents.signal,(id,data)=>library('diary'+(id?'&id='+encodeURIComponent(id):''),data))
+    window.mountDiary(host,diaryEvents.signal,(id,data)=>!id&&!data?contentList('diary',()=>library('diary')):library('diary'+(id?'&id='+encodeURIComponent(id):''),data))
   }
 }
 const panels=[['music-picks','pick-manager',songManager],['media-library','media-body',media],['vault','vault-body',vault],['insights','dashboard-data',insights]]
