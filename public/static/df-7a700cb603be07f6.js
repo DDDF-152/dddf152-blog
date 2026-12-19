@@ -1013,6 +1013,10 @@ if(pet.dataset.effects==='1'&&!reduced){
       if(signal.aborted)return;
       stop();
       if(reduced()){commit();return}
+      if(matchMedia('(pointer:coarse)').matches||navigator.connection?.saveData){
+        if(commit())fade=document.querySelector('main')?.animate?.([{opacity:.42},{opacity:1}],{duration:190,easing:'ease-out'});
+        return;
+      }
       setOrigin(origin);
       if(!document.startViewTransition||!window.CSS?.registerProperty){
         if(commit())fade=document.querySelector('main')?.animate?.(
@@ -1067,7 +1071,7 @@ window.blogPage((signal) => {
      1. FLUID SPRING NAV & FILTER INDICATOR (LeiBox fluid-tooltip / glass-tab)
      ======================================================================== */
   function mountFluidBar(container, itemSelector, activeSelector, opts = {}) {
-    if (!container) return;
+    if (!container || matchMedia('(pointer:coarse)').matches) return;
     const items = [...container.querySelectorAll(itemSelector)].filter(
       el => el.offsetWidth > 0 && el.offsetHeight > 0
     );
@@ -2102,14 +2106,25 @@ function reader(signal){
     frame=0
     const r=prose.getBoundingClientRect()
     const progress=Math.max(0,Math.min(100,Math.round((innerHeight-r.top)*100/Math.max(1,r.height))))
-    percent.textContent=progress+'%'
-    if(meter)meter.style.transform='scaleX('+progress/100+')'
-    active=head.findLastIndex(h=>h.getBoundingClientRect().top<innerHeight*.32)
-    entries.forEach((b,i)=>b.classList.toggle('here',i===active))
+    const locationY=innerHeight*.32
+    let lo=0,hi=head.length
+    while(lo<hi){
+      const mid=(lo+hi)>>>1
+      if(head[mid].getBoundingClientRect().top<locationY)lo=mid+1
+      else hi=mid
+    }
+    const h=head[lo-1],offset=touched&&h?locationY-h.getBoundingClientRect().top:0
+    if(percent.textContent!==progress+'%'){
+      percent.textContent=progress+'%'
+      if(meter)meter.style.transform='scaleX('+progress/100+')'
+    }
+    if(active!==lo-1){
+      entries[active]?.classList.remove('here')
+      active=lo-1
+      entries[active]?.classList.add('here')
+    }
     if(touched){
-      const locationY=innerHeight*.32
-      const h=head[active]
-      const snapshot={percent:progress,ratio:(locationY-r.top)/r.height,chapter:h?.textContent,offset:h?locationY-h.getBoundingClientRect().top:0}
+      const snapshot={percent:progress,ratio:(locationY-r.top)/r.height,chapter:h?.textContent,offset}
       clearTimeout(writing);writing=setTimeout(()=>save(key,snapshot),220)
     }
   }
@@ -2526,6 +2541,8 @@ function mountDiary(host,signal,manage){
   }
   bar.append(query,refresh)
   root.append(sky,bar,status,list,dialog);host.replaceChildren(root)
+  const past=owner?window.rewind(root,'日记',openEntry):null
+  if(past)bar.after(past.box)
   let items=[],points=[],cards=[],selected='',seq=0,opening=0,dirty=false,busy=false,frame=0
   const label=p=>stamp(p.day)+(p.title?' · '+p.title:'')+(p.mood?' · '+p.mood:'')
   const resetTip=()=>{tip.textContent=items.length?'选择一颗星，读那天的日记。':owner?'写下第一篇日记，点亮第一颗星。':'还没有公开的日记。'}
@@ -2546,9 +2563,11 @@ function mountDiary(host,signal,manage){
     n.onclick=()=>openEntry(items[i])
   }
   // Place each UUID in a stable, collision-free cell, then join entries in date order.
+  let plottedWidth=0
   function plot(){
     const width=map.clientWidth
-    if(!width)return
+    if(!width||width===plottedWidth)return
+    plottedWidth=width
     const cols=Math.max(1,Math.floor(width/46)),height=Math.max(width>640?326:294,Math.ceil(items.length/cols)*46)
     const rows=Math.floor(height/46),cells=rows*cols,used=new Set(),path=[]
     field.style.height=height+'px'
@@ -2603,7 +2622,8 @@ function mountDiary(host,signal,manage){
       points.push(star);cards.push(card)
       field.append(star);list.append(card)
     })
-    plot();filter()
+    past?.set(items.map(p=>({item:p,date:p.day,title:p.title||p.excerpt||'日记',group:p.visible?'公开':'仅自己',state:p.mood,detail:p.excerpt,action:'阅读'})))
+    plottedWidth=0;plot();filter()
   }
   async function reload(){
     const id=++seq

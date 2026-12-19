@@ -939,3 +939,561 @@ header #explore .navgrid a:last-child:nth-child(odd){grid-column:1/-1}
 .ch-daily .edition .btn{font-size:13px;padding:8px}
 .ch-daily .edition{justify-content:space-between;gap:4px}
 }
+
+/* ==========================================================================
+   LeiBox Curated Motion System — Adapted for Klein-Blue Graphic Realism Blog
+   0. Cross-Page & SPA Ink-Wave View Transitions (ink-spread + distortion-waves)
+   1. Fluid Nav & Filter Spring Indicator (fluid-tooltip / glass-tab-menu)
+   2. Tactile Push Button Physics (tactile-push-button)
+   3. Spring Tilt + Optical Glass Sheen on Cards (perforated-stamp-cards)
+   4. Spring-Spread Stacked Tags on Article Rows (stacked-metadata)
+   5. Sailing Curve Scroll TOC on Article Pages (sailing-toc)
+   6. Reader Passage Highlighter & Quote Bar (notes-text-color)
+   ========================================================================== */
+
+/* 0. Cross-Document & Same-Document View Transitions (LeiBox ink-spread × distortion-waves) */
+/* Cross-document loads never use a second snapshot over the initial render. */
+@media(prefers-reduced-motion:no-preference){
+  html[data-vt-entry] main{animation:appear .26s ease-out}
+}
+:root{
+  --vt-x:50vw;
+  --vt-y:38vh;
+}
+/* Use one viewport-sized snapshot. Independently animating a tall main
+   element also interpolates its size and makes the page appear to jump. */
+main,main .sheet,main .slide{animation:none}
+main [data-rotated] .sheet,main [data-rotated] .slide{animation:appear .2s ease-out}
+/* DDDF152 / 07. One timeline drives both snapshots. The exposed strip
+   between their edges is the print underneath, never a second overlay. */
+@property --df-progress{
+  syntax:"<number>";
+  inherits:true;
+  initial-value:1;
+}
+@keyframes vt-print{from{--df-progress:0}to{--df-progress:1}}
+::view-transition-group(root),
+::view-transition-old(root),::view-transition-new(root){
+  animation:none;
+  mix-blend-mode:normal;
+}
+::view-transition-new(root){z-index:2}
+::view-transition-image-pair(root){
+  --cobalt:#002fa7;
+  --acid:#ccff00;
+  --ice:#00d8ff;
+  background:var(--cobalt);
+  animation:vt-print .52s cubic-bezier(.38,.04,.18,1) both;
+  overflow:hidden;
+}
+::view-transition-old(root),::view-transition-new(root){
+  --p:var(--df-progress);
+  --q:calc(1 - var(--p));
+}
+html.vt-back::view-transition-image-pair(root){animation-duration:.38s}
+
+/* 01 / A pulse centered on the actual tap, with a two-tone rim. */
+html[data-vt-mode=ink]::view-transition-image-pair(root){
+  animation-duration:.58s;
+  background:conic-gradient(from 35deg at var(--vt-x) var(--vt-y),var(--acid) 0 23%,var(--cobalt) 23% 68%,var(--ice) 68%);
+}
+html[data-vt-mode=ink]::view-transition-old(root){
+  mask-image:radial-gradient(circle at var(--vt-x) var(--vt-y),transparent calc(var(--p)*var(--vt-r) - 1px),black calc(var(--p)*var(--vt-r)));
+}
+html[data-vt-mode=ink]::view-transition-new(root){
+  clip-path:circle(max(0px,calc(var(--p)*var(--vt-r) - 13px)) at var(--vt-x) var(--vt-y));
+}
+
+/* 02 / Five offset mechanical shutters. */
+html[data-vt-mode=shutter]::view-transition-image-pair(root){
+  animation-duration:.61s;
+  background:linear-gradient(to right,var(--cobalt) 0 20%,var(--acid) 20% 40%,var(--cobalt) 40% 60%,var(--ice) 60% 80%,var(--cobalt) 80%);
+}
+html[data-vt-mode=shutter]::view-transition-old(root),
+html[data-vt-mode=shutter]::view-transition-new(root){
+  --y:calc(var(--p)*148% - var(--lag));
+  --a:clamp(0%,var(--y),100%);
+  --b:clamp(0%,calc(var(--y) - 16%),100%);
+  --c:clamp(0%,calc(var(--y) - 32%),100%);
+  --d:clamp(0%,calc(var(--y) - 8%),100%);
+  --e:clamp(0%,calc(var(--y) - 24%),100%);
+  clip-path:polygon(0 var(--base),100% var(--base),100% var(--e),80% var(--e),80% var(--d),60% var(--d),60% var(--c),40% var(--c),40% var(--b),20% var(--b),20% var(--a),0 var(--a));
+}
+html[data-vt-mode=shutter]::view-transition-old(root){--base:100%;--lag:0%}
+html[data-vt-mode=shutter]::view-transition-new(root){--base:0%;--lag:8%}
+
+/* 03 / Slanted racing stripe with fine registration marks. */
+html[data-vt-mode=slash]::view-transition-image-pair(root){
+  animation-duration:.43s;
+  background:repeating-linear-gradient(0deg,transparent 0 8px,#071333 8px 10px),var(--acid);
+}
+html[data-vt-mode=slash]::view-transition-old(root){
+  --x:calc(var(--p)*140%);
+  clip-path:polygon(var(--x) 0,100% 0,100% 100%,calc(var(--x) - 29%) 100%);
+}
+html[data-vt-mode=slash]::view-transition-new(root){
+  --x:calc(var(--p)*140% - 7%);
+  clip-path:polygon(0 0,var(--x) 0,calc(var(--x) - 29%) 100%,0 100%);
+}
+
+/* 04 / Halftone screen. Each cell opens from the centre. */
+html[data-vt-mode=dots]::view-transition-image-pair(root){
+  animation-duration:.46s;
+  animation-timing-function:cubic-bezier(.5,.05,.35,1);
+  background:var(--cobalt);
+}
+html[data-vt-mode=dots]::view-transition-old(root),
+html[data-vt-mode=dots]::view-transition-new(root){
+  mask-size:clamp(22px,3.2vw,48px) clamp(22px,3.2vw,48px);
+}
+html[data-vt-mode=dots]::view-transition-old(root){
+  mask-image:radial-gradient(circle farthest-corner,transparent calc(var(--p)*112% - 3%),black calc(var(--p)*112%));
+}
+html[data-vt-mode=dots]::view-transition-new(root){
+  mask-image:radial-gradient(circle farthest-corner,black calc(var(--p)*112% - 10%),transparent calc(var(--p)*112% - 7%));
+}
+
+/* 05 / Archive sheets sliding over a gridded binding. */
+html[data-vt-mode=file]::view-transition-image-pair(root){
+  animation-duration:.6s;
+  background:linear-gradient(90deg,transparent 94%,var(--acid) 94% 95%,transparent 95%),
+    repeating-linear-gradient(0deg,#ffffff24 0 1px,transparent 1px 24px),
+    repeating-linear-gradient(90deg,#ffffff24 0 1px,transparent 1px 24px),var(--cobalt);
+}
+html[data-vt-mode=file]::view-transition-old(root){
+  transform-origin:bottom left;
+  transform:translateY(calc(-32% * var(--p))) rotate(calc(-5deg * var(--p))) scale(calc(1 - .14 * var(--p)));
+}
+html[data-vt-mode=file]::view-transition-new(root){
+  transform-origin:bottom left;
+  transform:translateY(calc(108% * var(--q))) rotate(calc(4deg * var(--q)));
+  clip-path:polygon(0 0,calc(100% - var(--q)*14vmin) 0,100% calc(var(--q)*14vmin),100% 100%,0 100%);
+  box-shadow:0 -3px 0 var(--acid);
+}
+
+/* 06 / A shallow travelling wave with a cyan edge. */
+html[data-vt-mode=wave]::view-transition-image-pair(root){
+  animation-duration:.57s;
+  background:linear-gradient(90deg,var(--ice),var(--cobalt) 47%,var(--ice));
+}
+html[data-vt-mode=wave]::view-transition-old(root),
+html[data-vt-mode=wave]::view-transition-new(root){
+  --y:calc(114% - var(--p)*134% + var(--lag));
+  --arc:calc(min(var(--p),var(--q))*23vmin);
+  clip-path:polygon(0 var(--base),100% var(--base),100% var(--y),90% calc(var(--y) + var(--arc)*.64),
+    80% calc(var(--y) + var(--arc)*.91),70% calc(var(--y) + var(--arc)*.87),60% calc(var(--y) + var(--arc)*.53),
+    50% var(--y),40% calc(var(--y) - var(--arc)*.53),30% calc(var(--y) - var(--arc)*.87),
+    20% calc(var(--y) - var(--arc)*.91),10% calc(var(--y) - var(--arc)*.64),0 var(--y));
+}
+html[data-vt-mode=wave]::view-transition-old(root){--base:0%;--lag:0px}
+html[data-vt-mode=wave]::view-transition-new(root){--base:100%;--lag:11px}
+
+/* 07 / Twin horizontal scan lines separate from the centre. */
+html[data-vt-mode=scan]::view-transition-image-pair(root){
+  animation-duration:.49s;
+  background:repeating-linear-gradient(90deg,var(--acid) 0 2px,var(--cobalt) 2px 7px,var(--cobalt) 7px 17px,var(--ice) 17px 21px,var(--cobalt) 21px 23px);
+}
+html[data-vt-mode=scan]::view-transition-old(root){
+  --d:calc(var(--p)*56%);
+  mask-image:linear-gradient(black calc(50% - var(--d)),transparent calc(50% - var(--d)),transparent calc(50% + var(--d)),black calc(50% + var(--d)));
+}
+html[data-vt-mode=scan]::view-transition-new(root){
+  clip-path:inset(clamp(0%,calc(54% - var(--p)*56%),50%) 0);
+}
+
+/* 08 / Hinged cover. The new page lies flat underneath. */
+html[data-vt-mode=hinge]::view-transition-image-pair(root){
+  animation-duration:.55s;
+  animation-timing-function:cubic-bezier(.42,.02,.3,1);
+}
+html[data-vt-mode=hinge]::view-transition-new(root){transform:scale(calc(1 + .035 * var(--q)))}
+html[data-vt-mode=hinge]::view-transition-old(root){
+  z-index:3;
+  transform-origin:left center;
+  transform:perspective(130vw) translateX(calc(-4% * var(--p))) rotateY(calc(90deg * var(--p)));
+  box-shadow:7px 0 0 var(--acid),12px 0 0 var(--cobalt);
+}
+
+/* 1. Fluid Spring Indicator for Header Nav & Filter Tabs */
+header nav,
+.filters{
+  position:relative;
+  isolation:isolate;
+}
+.fluid-pill{
+  position:absolute;
+  top:0;
+  left:0;
+  pointer-events:none;
+  z-index:-1;
+  opacity:0;
+  transform-origin:top left;
+  will-change:transform,width,height,opacity;
+}
+header nav > .fluid-pill{
+  background:color-mix(in srgb,var(--blue) 11%,transparent);
+  border-bottom:2.5px solid var(--lime);
+  box-shadow:0 2px 0 var(--blue);
+}
+[data-theme=dark] header nav > .fluid-pill{
+  background:rgba(46,104,255,.18);
+}
+header nav.has-fluid-pill [aria-current]:after{
+  opacity:0;
+}
+.filters > .fluid-pill{
+  background:var(--blue);
+  box-shadow:inset 0 -3px var(--lime);
+  clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,0 100%);
+}
+.filters.has-fluid-pill .selected{
+  background:transparent;
+  border-color:var(--blue);
+  box-shadow:none;
+  color:#ffffff;
+}
+.filters.has-fluid-pill a{
+  position:relative;
+  z-index:1;
+}
+.filters.has-fluid-pill a.is-fluid-hot{
+  color:#ffffff;
+  border-color:var(--blue);
+}
+
+/* 2. Tactile Push Button Micro-Compression */
+.btn,
+#play-toggle,
+#vf-play,
+.tools button,
+.author-icons > *,
+.foot-top,
+.dispatch-btn,
+.status-theme-btn{
+  transition:
+    transform .34s cubic-bezier(.22,1.28,.36,1),
+    background-color .28s,
+    color .28s,
+    border-color .28s,
+    box-shadow .28s;
+}
+.btn:hover,
+.foot-top:hover,
+.dispatch-btn:hover{
+  transform:translateY(-1.5px);
+  box-shadow:0 6px 16px rgba(0,47,167,.18);
+}
+.btn:active,
+#play-toggle:active,
+#vf-play:active,
+.tools button:active,
+.author-icons > *:active,
+.foot-top:active,
+.dispatch-btn:active,
+.status-theme-btn:active{
+  transform:translateY(1.5px) scale(.97);
+  box-shadow:0 1px 4px rgba(0,22,60,.16);
+}
+
+/* 3. Spring Tilt + Optical Glass Pointer Sheen (perforated-stamp-cards) */
+.gr-tilt-card{
+  position:relative;
+  transform-style:preserve-3d;
+}
+.gr-tilt-card .gr-sheen{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  z-index:4;
+  opacity:0;
+  transition:opacity .48s ease;
+  background:
+    radial-gradient(
+      340px circle at var(--mx,50%) var(--my,50%),
+      var(--sh-core,rgba(255,255,255,.22)) 0%,
+      var(--sh-mid,rgba(204,255,0,.11)) 24%,
+      var(--sh-edge,rgba(0,47,167,.09)) 48%,
+      transparent 72%
+    );
+  mix-blend-mode:screen;
+}
+[data-theme=light] .gr-tilt-card:not(.projects-card) .gr-sheen{
+  mix-blend-mode:normal;
+  background:
+    radial-gradient(
+      320px circle at var(--mx,50%) var(--my,50%),
+      var(--sh-core,rgba(255,255,255,.34)) 0%,
+      var(--sh-mid,rgba(204,255,0,.13)) 26%,
+      var(--sh-edge,rgba(0,47,167,.07)) 52%,
+      transparent 74%
+    );
+}
+.gr-tilt-card[data-tilting=true] .gr-sheen{
+  opacity:1;
+}
+
+/* 4. Stacked Metadata Tags with Spring Spread (stacked-metadata) */
+.tag-stack{
+  display:inline-flex;
+  align-items:center;
+  flex-wrap:wrap;
+  vertical-align:middle;
+  margin-top:4px;
+  gap:0;
+}
+.tag-stack .tag-px{
+  position:relative;
+  margin:2px 0;
+  background:var(--paper);
+  box-shadow:0 1px 4px rgba(7,19,51,.08);
+  transition:border-color .2s,color .2s,background-color .2s,box-shadow .2s;
+}
+.tag-stack .tag-px:not(:first-child){
+  margin-left:0;
+}
+.row:hover .tag-stack .tag-px,
+.row:focus-visible .tag-stack .tag-px,
+.timeline .line:hover .tag-stack .tag-px{
+  border-color:var(--blue);
+  background:var(--bg);
+  box-shadow:0 3px 10px rgba(0,47,167,.12);
+}
+
+/* 5. Sailing Curve Scroll TOC (sailing-toc) */
+.sail-toc{
+  position:fixed;
+  top:98px;
+  right:max(14px,calc(50% - 624px));
+  width:196px;
+  max-height:calc(100vh - 150px);
+  z-index:32;
+  padding:12px 12px 14px 10px;
+  background:color-mix(in srgb,var(--paper) 92%,transparent);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  border:1.5px solid var(--line);
+  border-top:3px solid var(--blue);
+  clip-path:polygon(0 0,calc(100% - 11px) 0,100% 11px,100% 100%,0 100%);
+  box-shadow:0 12px 32px rgba(0,22,60,.12);
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  opacity:0;
+  transform:translateY(8px);
+  transition:opacity .55s ease,transform .55s cubic-bezier(.16,1,.3,1);
+}
+.sail-toc.is-ready{
+  opacity:1;
+  transform:translateY(0);
+}
+[data-theme=dark] .sail-toc{
+  background:rgba(9,16,34,.9);
+  box-shadow:0 14px 36px rgba(0,0,0,.45);
+}
+.sail-toc-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 4px 7px;
+  border-bottom:1px solid var(--line);
+}
+.sail-toc-tag{
+  font:700 12px/1 var(--font-display);
+  letter-spacing:.12em;
+  color:var(--blue);
+}
+.sail-toc-pct{
+  font:700 11px/1 var(--font-pixel);
+  color:var(--lime-ink);
+  background:var(--lime);
+  padding:2px 5px;
+}
+.sail-toc-body{
+  position:relative;
+  display:grid;
+  grid-template-columns:28px minmax(0,1fr);
+  overflow-y:auto;
+  scrollbar-width:thin;
+  padding-right:2px;
+}
+.sail-track{
+  position:relative;
+  width:28px;
+  min-height:100%;
+  pointer-events:none;
+}
+.sail-svg{
+  position:absolute;
+  inset:0;
+  width:28px;
+  height:100%;
+  overflow:visible;
+}
+.sail-route{
+  fill:none;
+  stroke:var(--blue);
+  stroke-width:1.4;
+  stroke-dasharray:3 3.5;
+  opacity:.62;
+}
+[data-theme=dark] .sail-route{
+  stroke:#5d90ff;
+}
+.sail-wake{
+  fill:none;
+  stroke:var(--lime);
+  stroke-width:1.1;
+  opacity:0;
+}
+.sail-ship{
+  position:absolute;
+  left:0;
+  top:0;
+  width:28px;
+  height:20px;
+  display:grid;
+  place-items:center;
+  will-change:transform;
+  pointer-events:none;
+}
+.sail-ship svg{
+  width:18px;
+  height:18px;
+  fill:none;
+  stroke:none;
+  filter:drop-shadow(0 2px 5px rgba(0,47,167,.35));
+}
+.sail-links{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  min-width:0;
+}
+.sail-link{
+  display:block;
+  width:100%;
+  text-align:left;
+  padding:5px 6px;
+  font:500 12.5px/1.38 var(--font-body);
+  color:var(--muted);
+  border-left:2px solid transparent;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  transition:color .18s,background-color .18s,padding-left .18s,border-color .18s;
+}
+.sail-link[data-depth="3"]{padding-left:14px;font-size:12px}
+.sail-link[data-depth="4"]{padding-left:22px;font-size:11.5px}
+.sail-link:hover{
+  color:var(--blue);
+  background:var(--tint);
+}
+.sail-link.is-active{
+  color:var(--blue);
+  font-weight:700;
+  background:color-mix(in srgb,var(--blue) 9%,transparent);
+  border-left-color:var(--lime);
+}
+[data-theme=dark] .sail-link.is-active{
+  color:#dce8ff;
+  background:rgba(46,104,255,.22);
+}
+
+@media(max-width:1280px){
+  .sail-toc{display:none}
+}
+@media(min-width:1281px){
+  body.has-sail-toc #toc{display:none}
+}
+
+/* 6. Notes Text Color — Reading Passage Highlighter (notes-text-color) */
+.prose mark.nt-mark{
+  background:var(--nt-bg,rgba(204,255,0,.38));
+  color:inherit;
+  padding:1px 2px;
+  border-bottom:1.5px solid var(--nt-border,var(--lime));
+  cursor:pointer;
+  transition:background-color .18s,border-color .18s;
+}
+.prose mark.nt-mark:hover{
+  filter:brightness(.96);
+}
+.nt-palette{
+  position:fixed;
+  z-index:68;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 9px;
+  background:#090f1e;
+  color:#edf3fc;
+  border:1.5px solid var(--blue);
+  clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%);
+  box-shadow:0 12px 30px rgba(5,12,32,.36);
+  transform-origin:center bottom;
+  opacity:0;
+  transform:translateY(8px) scale(.92);
+  pointer-events:none;
+  transition:opacity .26s ease,transform .32s cubic-bezier(.22,1.35,.36,1);
+}
+.nt-palette.is-open{
+  opacity:1;
+  transform:translateY(0) scale(1);
+  pointer-events:auto;
+}
+.nt-palette[data-side=below]{
+  transform-origin:center top;
+}
+.nt-swatch{
+  width:19px;
+  height:19px;
+  border-radius:50%;
+  border:1.5px solid rgba(255,255,255,.45);
+  background:var(--sw-color);
+  cursor:pointer;
+  padding:0;
+  flex:none;
+  transition:transform .16s cubic-bezier(.22,1.5,.36,1),border-color .16s;
+}
+.nt-swatch:hover{
+  transform:scale(1.18);
+  border-color:#ffffff;
+}
+.nt-divider{
+  width:1px;
+  height:14px;
+  background:rgba(184,200,230,.28);
+  margin-inline:2px;
+}
+.nt-action{
+  font:600 11.5px/1 var(--font-head);
+  color:#dce8ff;
+  padding:4px 7px;
+  border:1px solid rgba(184,200,230,.28);
+  background:transparent;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.nt-action:hover{
+  background:var(--lime);
+  color:var(--lime-ink);
+  border-color:var(--lime);
+}
+.nt-action[hidden]{display:none}
+
+@media(prefers-reduced-motion:reduce){
+  .gr-tilt-card .gr-sheen,
+  .fluid-pill{transition:none!important}
+  .sail-toc,
+  .nt-palette{transition:none!important}
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*){animation:none!important}
+}
+
+@media(max-width:640px){
+  header nav>.fluid-pill{display:none}
+  header nav.has-fluid-pill [aria-current]:after{opacity:1}
+  html:has(.listening){overflow-x:clip}
+}

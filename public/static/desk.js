@@ -213,7 +213,7 @@ const desk=(()=>{
     objects.clear();proof.replaceChildren();$('cover-view').removeAttribute('src');
   }
   function reset(){
-    fromLibrary=false
+    past.reset();$('desk-list').prepend(past.box);fromLibrary=false
     release();$('tag-options').replaceChildren();items=[];selectedPosts.clear();current={};cover='';dirty=false;busy=false;
     for(const input of [title,body,tags,summary,picker])input.value='';
     $('manuscripts').replaceChildren();work.hidden=true;$('desk-list').hidden=false;
@@ -332,6 +332,10 @@ const desk=(()=>{
     year.replaceChildren(new Option('全部年份',''))
     $('library-search').value='';$('library-status').value='';$('library-sort').value='new'
   }
+  const past=rewind($('desk-list'),'全部稿件',p=>{
+    if(!leave())return
+    return task(async()=>{const entry=await api(undefined,'?id='+p.id);fromLibrary=false;edit(entry)})
+  })
   const matches=p=>(!filter.value||kindOf(p)===filter.value)&&(scope==='all'||(scope==='live'?p.published:!p.published||p.modified));
   const label=p=>p.releaseAt?'定时 · '+new Date(p.releaseAt).toLocaleString():p.published?(p.modified?'已发布 · 有修改稿':'已发布'):'草稿';
   function syncPostBatch(visible){
@@ -387,6 +391,8 @@ const desk=(()=>{
   if($('post-batch-delete'))$('post-batch-delete').onclick=()=>runPostBatch('delete');
   async function load(){
     try{items=(await api()).items
+      past.set(items.map(p=>({item:p,date:p.updated,group:({article:'文章',moment:'动态',daily:'选刊',projects:'项目',friends:'友链'})[kindOf(p)]||kindOf(p),
+        title:p.title||p.tags||p.excerpt||'未命名草稿',detail:[p.tags,p.series,p.excerpt].filter(Boolean).join(' · '),state:label(p),action:'编辑稿件'})))
       const hints=[...new Set(items.flatMap(x=>(x.tags||'').split(/[，,\s#]+/)).filter(Boolean))]
       $('tag-options').replaceChildren(...hints.map(t=>new Option(t,t)))
       renderList()}catch(e){feedback('文章列表加载失败。'+e.message,true)}
@@ -449,6 +455,7 @@ const desk=(()=>{
   }
   function edit(p={},loaded=false){
     release();feedback('');preview(false);$('desk-list').hidden=true;
+    past.box.open=false;work.prepend(past.box)
     work.hidden=false;$('compose').hidden=true;
     $('in-lab').checked=p.inLab!==false;
     channel.value=kindOf(p);issue.value=p.issue||'';link.value=p.link||'';
@@ -479,7 +486,7 @@ const desk=(()=>{
       clean()
       if(action!=='schedule')$('release-at').value=''
       if(p.deleted){reset();if(archive.open)refreshArchive();feedback('文章已删除。');await load();return}
-      update(p);
+      update(p);load();
       feedback(action==='schedule'?'已定时，将在设定时间后的下一次例行检查发布。':action==='publish'?'已发布。点击「查看原文」即可阅读。':action==='withdraw'?'已撤回并保留草稿。':
         p.published?'已保存修改稿，读者仍看到上次发布的版本。':'草稿已保存，仅管理员可见。');
     });

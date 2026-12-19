@@ -36,6 +36,8 @@ function mountDiary(host,signal,manage){
   }
   bar.append(query,refresh)
   root.append(sky,bar,status,list,dialog);host.replaceChildren(root)
+  const past=owner?window.rewind(root,'日记',openEntry):null
+  if(past)bar.after(past.box)
   let items=[],points=[],cards=[],selected='',seq=0,opening=0,dirty=false,busy=false,frame=0
   const label=p=>stamp(p.day)+(p.title?' · '+p.title:'')+(p.mood?' · '+p.mood:'')
   const resetTip=()=>{tip.textContent=items.length?'选择一颗星，读那天的日记。':owner?'写下第一篇日记，点亮第一颗星。':'还没有公开的日记。'}
@@ -56,9 +58,11 @@ function mountDiary(host,signal,manage){
     n.onclick=()=>openEntry(items[i])
   }
   // Place each UUID in a stable, collision-free cell, then join entries in date order.
+  let plottedWidth=0
   function plot(){
     const width=map.clientWidth
-    if(!width)return
+    if(!width||width===plottedWidth)return
+    plottedWidth=width
     const cols=Math.max(1,Math.floor(width/46)),height=Math.max(width>640?326:294,Math.ceil(items.length/cols)*46)
     const rows=Math.floor(height/46),cells=rows*cols,used=new Set(),path=[]
     field.style.height=height+'px'
@@ -113,7 +117,8 @@ function mountDiary(host,signal,manage){
       points.push(star);cards.push(card)
       field.append(star);list.append(card)
     })
-    plot();filter()
+    past?.set(items.map(p=>({item:p,date:p.day,title:p.title||p.excerpt||'日记',group:p.visible?'公开':'仅自己',state:p.mood,detail:p.excerpt,action:'阅读'})))
+    plottedWidth=0;plot();filter()
   }
   async function reload(){
     const id=++seq

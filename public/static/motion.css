@@ -549,3 +549,9 @@ header nav.has-fluid-pill [aria-current]:after{
   ::view-transition-new(*),
   ::view-transition-group(*){animation:none!important}
 }
+
+@media(max-width:640px){
+  header nav>.fluid-pill{display:none}
+  header nav.has-fluid-pill [aria-current]:after{opacity:1}
+  html:has(.listening){overflow-x:clip}
+}

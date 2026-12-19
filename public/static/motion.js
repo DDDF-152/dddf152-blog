@@ -112,6 +112,10 @@
       if(signal.aborted)return;
       stop();
       if(reduced()){commit();return}
+      if(matchMedia('(pointer:coarse)').matches||navigator.connection?.saveData){
+        if(commit())fade=document.querySelector('main')?.animate?.([{opacity:.42},{opacity:1}],{duration:190,easing:'ease-out'});
+        return;
+      }
       setOrigin(origin);
       if(!document.startViewTransition||!window.CSS?.registerProperty){
         if(commit())fade=document.querySelector('main')?.animate?.(
@@ -166,7 +170,7 @@ window.blogPage((signal) => {
      1. FLUID SPRING NAV & FILTER INDICATOR (LeiBox fluid-tooltip / glass-tab)
      ======================================================================== */
   function mountFluidBar(container, itemSelector, activeSelector, opts = {}) {
-    if (!container) return;
+    if (!container || matchMedia('(pointer:coarse)').matches) return;
     const items = [...container.querySelectorAll(itemSelector)].filter(
       el => el.offsetWidth > 0 && el.offsetHeight > 0
     );

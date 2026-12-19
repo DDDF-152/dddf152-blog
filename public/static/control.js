@@ -413,7 +413,7 @@ async function songManager(host){
       if(mark!==importing||session!==epoch)return
       if(text.includes('\0')||text.length>50000)throw Error('请使用 UTF-8 编码且不超过 50,000 字的文本文件。')
       if(lyrics.value.trim()&&!confirm('用文件内容替换当前编辑框内的歌词？'))return
-      lyrics.value=text;describeLyrics()
+      changed=true;lyrics.value=text;describeLyrics()
     }catch(e){hint.textContent='导入失败。'+e.message}
   }
   const file=field('上传音频（最大 60 MB）','pick-file','file',form)
@@ -453,9 +453,20 @@ async function songManager(host){
   message.setAttribute('role','status')
   form.append(post,draft,cancel)
   host.replaceChildren(view,el('p','上传你有权分享的音频，或填写可直接播放的音频地址。支持 MP3、M4A、OGG、WAV、FLAC，推荐 MP3。请试听后再发布。'),form,message,list)
-  let current={},saving=false
+  let current={},saving=false,changed=false
+  form.addEventListener('input',()=>{changed=true})
+  const past=rewind(host,'音乐推荐',openSong)
+  async function openSong(p){
+    if(saving||changed&&!confirm('打开这首推荐？尚未保存的内容会丢失。'))return
+    saving=true;form.inert=list.inert=true
+    try{
+      const song=await library('song-index&id='+p.id)
+      if(epoch!==session)return
+      message.textContent='';edit(song)
+    }finally{saving=false;form.inert=list.inert=false}
+  }
   function edit(p={}){
-    importing++;lyrics.value=p.lyrics||'';describeLyrics()
+    changed=false;importing++;lyrics.value=p.lyrics||'';describeLyrics()
     current=p;title.value=p.title||'';artist.value=p.artist||'';note.value=p.note||'';pinned.checked=!!p.pinned
     saved=p.link?.startsWith('/api/listening/')?p.link:''
     file.value='';uploaded='';link.value=saved?'':p.link||'';preview()
@@ -463,13 +474,14 @@ async function songManager(host){
     if(p.id){title.focus();form.scrollIntoView({block:'nearest'})}
   }
   async function refresh(){
-    const {items}=await library('song-picks')
+    const {items}=await library('song-index')
     if(epoch!==session)return
+    past.set(items.map(p=>({item:p,date:p.updated,group:p.visible?'已发布':'草稿',title:p.title+' · '+p.artist,detail:p.note,state:p.pinned?'置顶':'',action:'编辑推荐'})))
     list.replaceChildren(el('h3','我的推荐 · '+items.length))
     for(const p of items){
       const row=el('div','');row.className='pick-row'
       row.append(el('span',(p.visible?'已发布':'草稿')+(p.pinned?' ★':'')+'　'+p.title+' · '+p.artist))
-      row.append(btn('编辑',()=>{if(!saving){message.textContent='';edit(p)}}))
+      row.append(btn('编辑',()=>openSong(p)))
       const remove=btn('删除',async()=>{
         if(saving||!confirm('删除「'+p.title+'」的推荐？已上传的音频仍保存在存储桶中。'))return
         await library('song-picks',{action:'remove',id:p.id,version:p.version})

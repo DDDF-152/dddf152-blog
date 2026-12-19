@@ -56,8 +56,7 @@ async function edition(html,posts,url,db){
   const original=p=>date(p).replaceAll('.','-');
   const {pick,manual:chosen}=await editionChoice(db,posts,day);
   const link=pick?'/article/'+pick.id+'/':'';
-  const note=chosen?await notesFor(db,day):'';
-  const art=chosen?await editionArt(db,day):'';
+  const [note,art]=chosen?await Promise.all([notesFor(db,day),editionArt(db,day)]):['',''];
   const card=pick?'<section class="tile">'+cover(art?{cover:art}:pick,'')+'<time>'+ (chosen?'作者选荐':'每日重读')+'　/　'+(pick.kind==='daily'?'往期选刊':names[pick.category])+'</time>'+
     '<h2><a href="'+link+'">'+esc(pick.title)+'</a></h2><p>'+esc(pick.summary)+'</p>'+
     (note?'<blockquote>编者按　'+esc(note)+'</blockquote>':'')+'<small>原文发布于 '+original(pick)+'</small><a class="readlink" href="'+link+'">阅读原文 ↗</a></section>':

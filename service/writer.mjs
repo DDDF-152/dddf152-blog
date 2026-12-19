@@ -284,7 +284,7 @@ export async function studio(env,url,post,data){
   const id=post?data.id:Number(url.searchParams.get('id'));
   if(!post && !url.searchParams.has('id')){
     const rows=await db.prepare(`SELECT id,version,updated,published,live_version,
-      json_extract(draft,'$.releaseAt') releaseAt,json_extract(draft,'$.tags') tags,json_extract(draft,'$.series') series,json_extract(draft,'$.kind') kind,json_extract(draft,'$.category') category,json_extract(draft,'$.title') title FROM online_posts ORDER BY updated DESC,id DESC`).all();
+      substr(json_extract(draft,'$.body'),1,90) excerpt,json_extract(draft,'$.releaseAt') releaseAt,json_extract(draft,'$.tags') tags,json_extract(draft,'$.series') series,json_extract(draft,'$.kind') kind,json_extract(draft,'$.category') category,json_extract(draft,'$.title') title FROM online_posts ORDER BY updated DESC,id DESC`).all();
     return json({items:rows.results.map(r=>({...r,id:r.id+OFFSET,modified:r.live_version!==r.version}))});
   }
   if(!post){
@@ -583,6 +583,19 @@ export async function library(env,url,post,data){
   const db=env.DB;
   const mode=url.searchParams.get('mode');
   if(mode==='diary')return post?writeDiary(db,data):readDiary(db,url.searchParams.get('id'),true);
+  if(mode==='edition-history'){
+    return json({items:await optional(db,`SELECT e.day,json_extract(p.live,'$.title') title
+      FROM edition_picks e LEFT JOIN online_posts p ON p.id=e.post_id-?
+      WHERE e.post_id IS NOT NULL ORDER BY e.day DESC`,OFFSET)});
+  }
+  if(mode==='song-index'){
+    const id=url.searchParams.get('id');
+    if(id!==null){
+      const [song]=await optional(db,'SELECT * FROM song_picks WHERE id=?',Number(id));
+      return song?json(song):missing();
+    }
+    return json({items:await optional(db,'SELECT id,title,artist,note,visible,pinned,updated,version FROM song_picks ORDER BY pinned DESC,id DESC')});
+  }
   if(mode==='song-picks')return post?saveSongPick(env,data):json({items:await songPicks(db,true)});
   if(mode==='snapshots'){
     if(post&&data.action==='snapshot')return await snapshot(env,true)||error('未配置存储。');

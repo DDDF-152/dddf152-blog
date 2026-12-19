@@ -244,14 +244,25 @@ function reader(signal){
     frame=0
     const r=prose.getBoundingClientRect()
     const progress=Math.max(0,Math.min(100,Math.round((innerHeight-r.top)*100/Math.max(1,r.height))))
-    percent.textContent=progress+'%'
-    if(meter)meter.style.transform='scaleX('+progress/100+')'
-    active=head.findLastIndex(h=>h.getBoundingClientRect().top<innerHeight*.32)
-    entries.forEach((b,i)=>b.classList.toggle('here',i===active))
+    const locationY=innerHeight*.32
+    let lo=0,hi=head.length
+    while(lo<hi){
+      const mid=(lo+hi)>>>1
+      if(head[mid].getBoundingClientRect().top<locationY)lo=mid+1
+      else hi=mid
+    }
+    const h=head[lo-1],offset=touched&&h?locationY-h.getBoundingClientRect().top:0
+    if(percent.textContent!==progress+'%'){
+      percent.textContent=progress+'%'
+      if(meter)meter.style.transform='scaleX('+progress/100+')'
+    }
+    if(active!==lo-1){
+      entries[active]?.classList.remove('here')
+      active=lo-1
+      entries[active]?.classList.add('here')
+    }
     if(touched){
-      const locationY=innerHeight*.32
-      const h=head[active]
-      const snapshot={percent:progress,ratio:(locationY-r.top)/r.height,chapter:h?.textContent,offset:h?locationY-h.getBoundingClientRect().top:0}
+      const snapshot={percent:progress,ratio:(locationY-r.top)/r.height,chapter:h?.textContent,offset}
       clearTimeout(writing);writing=setTimeout(()=>save(key,snapshot),220)
     }
   }

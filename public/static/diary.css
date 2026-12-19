@@ -59,3 +59,6 @@
 .dy .dy-feedback{color:var(--dy-blue)}
 @media(max-width:510px){.diary-public{padding-top:14px}.dy-form{grid-template-columns:1fr}.dy .dy-search{max-width:none}.dy .dy-actions button{padding:8px}.dy-head{padding:16px 12px 0}.dy .dy-count{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.dy-star:before,.dy-dialog[open]{animation:none}.dy .dy-card{transition:none}}
+
+.dy .dy-star:nth-of-type(n+41):before{animation:none}
+.dy .dy-card{content-visibility:auto;contain-intrinsic-size:auto 145px}
